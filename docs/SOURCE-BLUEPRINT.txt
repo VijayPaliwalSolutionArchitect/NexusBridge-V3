@@ -1,0 +1,1624 @@
+
+===== PAGE 1 =====
+S Y S T E M D E S I G N & B U I L D B L U E P R I N T
+Aurora Desk
+Aurora Desk
+& Nexus Bridge
+& Nexus Bridge
+A production blueprint and working monorepo for a
+multi-domain AI receptionist and its integration hub:
+hybrid local/cloud voice, four business personas, one
+phone number, real appointment writes, and an
+owned multi-LLM router — .NET Core, Python,
+PostgreSQL/pgvector, Redis, Qdrant, n8n and
+Langfuse working as one.
+SHIVAM ITCS
+Deliverables: PRD v2 · architecture & information flow · router deep-dive ·
+key code files · admin & audit · VPS deployment runbook (8C/16GB)
+Companion monorepo: aurora-nexus (41 source files, runnable)
+N O V E M B E R 2 0 2 6 · E D I T I O N 1 . 0
+
+===== PAGE 2 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+i
+SHIVAM ITCS
+Table of Contents
+3
+1. Executive Summary
+4
+2. PRD v2 — Aurora Desk (AI Receptionist)
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 4
+2.1 Product definition and users
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 4
+2.2 Feature set (v1) — extended per the PRD addendum
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 5
+2.3 Conversation design — turn shapes and error recovery
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 6
+2.4 Service levels
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 6
+2.5 Non-goals for v1
+6
+3. PRD v2 — Nexus Bridge (Integration & Knowledge Hub)
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 6
+3.1 Product definition
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 7
+3.2 Feature set (v1)
+7
+4. System Architecture
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 8
+4.1 Service responsibilities and contracts
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 9
+4.2 Module-by-module walkthrough
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 10
+4.3 Runtime boundaries
+10
+5. Information Flow — the Life of One Call
+12
+6. The Intelligent Router — Our LiteLLM Replacement
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 12
+6.1 Why we build it (the verified record)
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 12
+6.2 The five pools and the decision pipeline
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 13
+6.3 What the admin controls
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 14
+6.4 A worked routing decision (real numbers)
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 14
+6.5 Alternatives considered
+15
+7. Voice Stack Deep Dive
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 15
+7.1 The hybrid switch
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 15
+7.2 The latency budget
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 16
+7.3 Capacity mathematics on the 8C/16GB VPS
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 16
+7.4 Twilio specifics that bite
+16
+8. Persona Engine and the Four Personas
+18
+9. Knowledge Layer and the Vector Abstraction
+
+===== PAGE 3 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+1
+SHIVAM ITCS
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 19
+9.1 Query-path economics
+19
+10. Integrations — Microsoft Graph, Dataverse and MCP
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 20
+10.1 The n8n workflows (boring automation, grounded wording)
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 20
+10.2 Azure AD setup (one afternoon, documented in the runbook)
+20
+11. Observability, Tracing and Audit
+21
+12. Evals and Testing Strategy
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 22
+12.1 The golden set (seeded)
+23
+13. Security and Compliance
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 23
+13.1 Secrets inventory (where every credential lives)
+24
+14. Admin Console
+24
+15. Data Model
+ .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 25
+15.1 Schema excerpt and index notes
+26
+16. Deployment — Local to Live VPS
+ .  .  .  .  .  .  .  .  .  .  .  .  .  . 27
+16.1 The runbook as a table (deploy/VPS_RUNBOOK.md is the source)
+28
+17. Build-vs-Adopt Map and Key Code Index
+29
+18. Risks and the Forgetting-Checklist
+30
+19. Roadmap (v1.1 → v2)
+31
+20. Client Onboarding Runbook (a new business in five days)
+31
+21. Cost and Capacity Model
+32
+Appendix A. Worked Conversation Transcripts
+33
+Appendix B. API Surface (all services)
+34
+Appendix C. Environment Matrix and Repository Tree
+
+===== PAGE 4 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+2
+SHIVAM ITCS
+1. Executive Summary
+This blueprint is the build contract for the first two products of the SHIVAM ITCS playbook: <b>Aurora
+Desk</b>, an AI receptionist that answers one phone number as four different front-desk personas and
+completes real appointment work, and <b>Nexus Bridge</b>, the integration and knowledge hub that
+connects the same platform to Microsoft 365, Dynamics 365, hybrid retrieval and every automation
+workflow. The two products ship together because they share one spine: PostgreSQL with pgvector, Redis, a
+self-hosted observability plane, and an owned multi-LLM router that decides which brain handles every turn.
+The repository delivered alongside this document (aurora-nexus, 41 source files) implements the architecture
+end to end; this document explains every important module, the information flows, and the path from a
+laptop to a live VPS.
+Three decisions define the build. First, <b>mixed runtimes with a purpose</b>: .NET 8 owns the public
+edge because its socket handling and the team's enterprise background make it the natural frontier; Python
+owns the voice intelligence and integrations because the ecosystem (faster-whisper, Kokoro, bge-m3,
+LangGraph) is unbeatable there; Next.js owns the admin console. Second, <b>adopt before build</b>:
+eleven verified open-source components carry the load — the repository's README prints their stars and
+downloads as evidence — and our code is the ~2,500 lines of glue that is genuinely ours. Third, <b>we own
+the router</b>: LiteLLM is rejected not on style but on verified security history, and its replacement is ~600
+lines of auditable Python that routes across frontier models, cheap models, local models and deterministic
+Python automation.
+< 2.2 s
+first-audio target, p95, on a 8C/16GB CPU-only
+VPS
+5 pools
+frontier / mid / local / automation / cache — one
+router, admin-ordered
+The build plan is deliberately local-first. The same containers that run on the VPS run on a laptop with
+LangSmith tracing (the team's existing habit), and production flips one environment variable to the
+self-hosted Langfuse. A golden-set evaluation gate, a recorded-caller voice simulator and a load profile gate
+every deploy. Nothing reaches Twilio's network until local testing has been serious for two consecutive green
+days — the runbook is explicit about this.
+
+===== PAGE 5 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+3
+SHIVAM ITCS
+2. PRD v2 — Aurora Desk (AI Receptionist)
+2.1 Product definition and users
+Aurora Desk turns a business phone number into a trained front-desk employee. Inbound callers hear a
+persona that matches the business — Aria for a dental clinic, Counsel for a law firm, Rex for an auto
+workshop, Skye for real estate — hold a natural conversation, and get real work done: slots checked,
+appointments booked or moved, questions answered from the business's own knowledge base, and hard cases
+escalated to a human with a callback number captured. The platform is multi-tenant from day one: each
+business is a tenant with its own persona, knowledge, budget and audit trail, while the operator (SHIVAM
+ITCS) runs all of them from one deployment and one admin console.
+The primary users are three. The <b>business owner</b> cares about booked appointments, missed-call
+recovery and a daily brief; they see the Overview page and a WhatsApp digest, not internals. The
+<b>front-desk staff</b> inherit a real Outlook calendar and an appointment table they can trust, because
+every write is audited and human-confirmable. The <b>operator/admin</b> (the SHIVAM ITCS team)
+owns personas, the LLM registry order, budgets, traces and incidents — their surface is the rest of the admin
+console.
+2.2 Feature set (v1) — extended per the PRD addendum
+
+===== PAGE 6 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+4
+SHIVAM ITCS
+Feature
+Detail
+Evidence in repo
+One number, four personas
+IVR digits or per-DID routing map a caller to a persona;
+per-tenant isolation
+db/004_phone_routes.sql, gateway
+RouteLookup
+Natural voice loop
+silero VAD, barge-in, endpointing, faster-whisper STT,
+Kokoro TTS, <2.2 s first audio
+services/voice-core/app/*
+Real appointment writes
+availability maths from persona config, overlap-safe
+transactional booking, cancel/reschedule
+tools_appointments.py
+Grounded answers
+hybrid RAG over the business's documents; refusal
+when absent (“I will check with the team”)
+nexus-bridge /search + persona rule
+Escalation with capture
+keyword + always-on triggers, human phone spoken,
+callback number stored
+persona JSON + agent.py
+Multi-LLM orchestration
+router picks per turn: frontier / mid / local / automation;
+admin drag-order, budgets, breakers
+services/ai-router
+Observability
+per-call traces (Langfuse prod / LangSmith local),
+per-turn cost+latency in transcripts
+observability.py, call_turns
+Audit everything
+hash-chained audit_log for every write and admin
+action; Audit page renders it
+audit_log, tools_appointments
+Confirmations & recovery
+n8n: 24 h WhatsApp confirmation, missed-call
+follow-up, 08:00 owner brief
+n8n/workflows/*
+Test call from admin
+one click dials the admin's phone with the edited
+persona before clients feel changes
+admin personas page
+Aurora Desk v1 features and their acceptance evidence
+2.3 Conversation design — turn shapes and error recovery
+Voice conversations fail differently from chat: there is no scrollback, attention resets every ~12 seconds, and
+silence is ambiguous (thinking, or gone?). The conversation design therefore fixes four turn shapes. The
+<b>opening turn</b> greets, names the business and asks one open question. The <b>information turn</b>
+confirms what was captured and asks for the next missing piece, never stacking two questions. The
+<b>confirmation turn</b> repeats date, time and service verbatim before any write (“That's Thursday the
+20th at 4 pm for a cleaning with Dr. Meera — shall I confirm?”). The <b>closing turn</b> summarizes what
+will happen next and offers the SMS confirmation. Every shape is two sentences maximum, enforced in
+code.
+Error recovery is a ladder, not an apology loop. STT confusion (unlikely words, partial capture) triggers one
+clarification with the heard text echoed; a second failure falls back to structured capture (“Is this about an
+existing appointment or a new one?”). Tool failure returns a promise-and-callback (“let me have the team call
+you”) and marks the call for human follow-up — the caller never hears a stack trace, and the outcome lands
+in the admin's escalations, not in a void. Silence over 8 seconds triggers one gentle check-in and then a polite
+close.
+
+===== PAGE 7 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+5
+SHIVAM ITCS
+2.4 Service levels
+Objective
+Target
+Measured by
+First audio to caller (p95)
+< 2.2 s
+turn spans: VAD end → first TTS frame sent
+Booking correctness
+zero double-books, zero
+off-hours writes
+transactional overlap re-check + audit chain
+Answer grounding (FAQ)
+≥ 0.90 faithfulness on
+golden set
+evals/run_evals.py gate
+Escalation capture rate
+≥ 95% of escalated calls
+have callback number
+call outcome fields
+Availability
+99.5% monthly during
+business hours
+Uptime Kuma + compose healthchecks
+Cost per handled call
+< $0.05 blended (cache
++ local pool)
+budget_ledger / calls
+Aurora Desk SLOs (measured from call_turns + traces, rendered on Overview)
+2.5 Non-goals for v1
+Outbound campaign calling, payments over the phone and multi-language voice beyond English/Hindi
+code-switching are explicitly out of v1 scope. Each has a designed extension point (the router's task classes,
+the persona JSON, the STT provider switch) but shipping them half-tested would put the core booking
+promise at risk. The roadmap chapter places them in v1.1–v2 with their prerequisites.
+3. PRD v2 — Nexus Bridge (Integration &
+Knowledge Hub)
+3.1 Product definition
+Nexus Bridge is the connective tissue that makes Aurora Desk more than a phone bot. It owns three surfaces.
+The <b>knowledge surface</b>: documents uploaded by admins (PDF, DOCX, text) or crawled from the
+web are chunked, embedded with bge-m3 and made searchable through one hybrid retrieval API that
+pgvector serves by default and Qdrant serves for heavy tenants — behind an interface callers never see
+through. The <b>integration surface</b>: Microsoft Graph (mail, calendar) and Dataverse (leads, job cards,
+cases) with real client-credentials auth, so bookings land on real Outlook calendars and enquiries become real
+CRM records. The <b>tool surface</b>: a fastmcp MCP server exposing search_knowledge, send_email,
+create_calendar_event and dataverse_lookup to every consumer — the voice agent, n8n workflows, and any
+desktop agent the team runs — so integrations are built once and reused everywhere.
+
+===== PAGE 8 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+6
+SHIVAM ITCS
+3.2 Feature set (v1)
+Feature
+Detail
+Evidence in repo
+Ingestion pipeline
+PDF/DOCX/TXT/MD → 800-char paragraph chunks →
+bge-m3 (1024-d) → store; status tracked per doc
+app/ingest.py
+Hybrid retrieval + rerank
+pgvector cosine + BM25 fused by RRF;
+bge-reranker-v2-m3 precision stage; top-k for voice
+vectorstore.py, main.py /search
+Vector abstraction
+pgvector default; Qdrant per tenant; migrate_backend()
+moves data, not code
+vectorstore.py
+MS Graph connector
+client-credentials MSAL; sendMail from shared
+mailbox; calendar events; today's schedule read
+graph_connector.py
+Dataverse connector
+OData v4 create/lookup with AI-source marker column
+dataverse.py
+MCP tool server
+fastmcp over HTTP with bearer token; shared by agent
++ n8n + desktop agents
+mcp_server.py
+Shared embedder
+one bge-m3 instance serves RAG AND the router's
+semantic cache (memory budget honoured)
+main.py /internal/embed
+Nexus Bridge v1 features
+4. System Architecture
+The architecture is five bands: edge and telephony, voice intelligence, knowledge and integrations, data, and
+the control plane. Figure 1 is the map; every node names its runtime and the adopted project doing the heavy
+lifting. Two flows deserve emphasis. The <b>audio path</b> crosses exactly one language boundary (the
+gateway's WebSocket bridge) and is otherwise Python; nothing decodes audio in .NET. The <b>control
+path</b> (admin saves, registry edits) crosses every service but carries no audio, so its latency is
+irrelevant — which is why the admin console can talk to three services freely.
+
+===== PAGE 9 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+7
+SHIVAM ITCS
+Figure 1 — System architecture: five bands from telephony edge to control plane.
+4.1 Service responsibilities and contracts
+Service
+Runtime
+Owns
+Speaks to
+gateway
+.NET 8
+Twilio webhook validation, DID→persona routing,
+media WS bridge
+Twilio, voice-core
+voice-core
+Python/Fast
+API
+VAD, STT, turn engine, TTS, appointment tools,
+call/turn logs
+gateway, ai-router, nexus, DB
+ai-router
+Python/Fast
+API
+model registry, routing rules, failover, breaker, cache,
+budget ledger
+voice-core, n8n, admin,
+providers
+nexus-bridge
+Python/Fast
+API
+RAG ingest/search, Graph, Dataverse, MCP server,
+shared embedder
+voice-core, admin, n8n (MCP)
+admin
+Next.js 15
+personas, LLM registry order, traces, transcripts,
+audit, KB page
+router, voice-core, nexus
+caddy
+Go binary
+TLS termination, subdomain routing, WS passthrough
+everything public
+The six services
+Contracts are boring on purpose: the router speaks the OpenAI chat-completions protocol to every caller (so
+any OpenAI-compatible client can use the fleet), the voice core speaks Twilio's media-stream JSON to the
+gateway, and the knowledge layer speaks one search contract regardless of which vector store answers. Every
+contract is documented at the top of the file that implements it, because the fastest way to keep a
+
+===== PAGE 10 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+8
+SHIVAM ITCS
+mixed-runtime system honest is to keep its seams legible.
+4.2 Module-by-module walkthrough
+Every module carries a header comment stating WHY it exists; the table below is the condensed tour in
+reading order, so a new engineer can understand the system in an afternoon. The pairing rule is visible
+throughout: every third-party surface (Twilio frames, provider wire protocols, vector stores) is isolated in one
+file, and everything business-specific lives next to it with the audit hook attached.
+Module
+Responsibility
+The one design decision that
+matters
+gateway/Program.cs
+validated Twilio edge + WS bridge
+audio is relayed, never decoded — one
+language boundary
+voice-core/main.py
+CallSession state machine
+per-call objects; a live call keeps its
+persona copy
+voice-core/media.py
+μ-law codec + silero VAD
+VAD powers BOTH barge-in and
+endpointing
+voice-core/stt.py
+hybrid transcription
+CPU-bound whisper in worker
+threads — loop never blocks
+voice-core/tts.py
+hybrid speech
+per-sentence streaming: perceived
+latency = first sentence
+voice-core/agent.py
+turn engine
+classify → automate-or-route; LLM
+picks tools, never writes DB
+voice-core/tools_appointments.py
+booking + audit
+availability is arithmetic from persona
+config
+ai-router/engine.py
+the decision pipeline
+every step writes an auditable row
+(router_events)
+ai-router/providers.py
+wire adapters
+plain httpx, no SDKs — adding a
+provider = one branch
+ai-router/cache.py
+exact + semantic tiers
+one bge-m3 shared with RAG (VPS
+memory budget)
+nexus-bridge/vectorstore.py
+pgvector/Qdrant abstraction
+backend choice is DATA (tenant
+config), not code
+nexus-bridge/ingest.py
+documents → vectors
+800-char chunks sized for voice answers
+nexus-bridge/graph_connector.py
+M365
+client-credentials daemon; shared
+mailbox sends
+admin/app/llm/page.tsx
+router control room
+drag-order IS the failover config — no
+config drift
+
+===== PAGE 11 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+9
+SHIVAM ITCS
+Module
+Responsibility
+The one design decision that
+matters
+evals/run_evals.py
+the deploy gate
+judges the REAL path (router+tools),
+not a bare model
+The important modules and their reasons to exist
+4.3 Runtime boundaries
+Three boundaries decide reliability. <b>Public→internal</b>: Twilio traffic terminates at the gateway;
+nothing internal is directly reachable (compose networks are internal; only Caddy publishes ports 80/443).
+<b>Sync→async</b>: audio is streaming end to end; control-plane calls (admin saves, registry reloads) are
+request/response and may take seconds — the two paths never share a queue. <b>Mutable→immutable</b>:
+personas, registry rows and routing rules are mutable data with hot reload; provider keys and endpoint URLs
+are immutable within a compose generation (rotation = restart). Respecting these boundaries is what keeps
+the failure modes legible: audio problems live in two files, decision problems live in one table plus one trace.
+5. Information Flow — the Life of One Call
+Figure 2 walks a call end to end: the ring, the persona route, the audio loop, the router's decision, the
+deterministic booking write, the spoken confirmation, and the memory left behind (transcript, trace, ledger
+row, audit chain). The sequence is the acceptance test for the whole platform — the evals gate replays it with
+recorded callers before every deploy.
+
+===== PAGE 12 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+10
+SHIVAM ITCS
+Figure 2 — Call lifecycle: from ring to booked appointment, naming the owning service at every stage.
+Three properties of this flow matter more than the steps themselves. <b>Nothing expensive happens
+twice</b>: the semantic cache answers repeat questions at ~40 ms and the exact cache covers identical turns,
+which is why a clinic's “what are your timings?” costs nothing by Friday. <b>Nothing irreversible happens
+without evidence</b>: the booking write lands inside a transaction with an overlap re-check, wrapped by a
+hash-chained audit record, and the caller hears the exact date and time spoken back. <b>Nothing hangs</b>:
+every stage has a deadline — VAD endpointing at 650 ms of silence, router turn budget from the routing
+rule, TTS streamed per sentence so first audio beats the whole utterance.
+The session loop (voice-core/app/main.py, abridged)
+elif event == 'media' and session:
+session.on_audio(base64.b64decode(frame['media']['payload']))
+async def _collect_utterance(self, max_wait_s=8, silence_ms=650):
+# accumulate PCM until ~650 ms silence -> transcribe
+while time.monotonic() < deadline:
+pcm = await asyncio.wait_for(self.audio_q.get(), timeout=1.0)
+if pcm is None: return None # caller hung up
+self.vad.feed(pcm)
+if self.vad.hot(pcm):
+got_speech = True; silence = 0.0; buf.extend(pcm)
+elif got_speech:
+silence += len(pcm) / 16000 # endpoint reached?
+if silence >= silence_ms / 1000:
+return await transcribe(bytes(buf), self.persona['language'])
+
+===== PAGE 13 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+11
+SHIVAM ITCS
+6. The Intelligent Router — Our LiteLLM
+Replacement
+6.1 Why we build it (the verified record)
+The decision to write our own router is grounded in LiteLLM's documented security history, verified on 14
+November 2026. On 21 October 2026 LiteLLM's release pipeline was compromised and a malicious
+v1.107.0 was pushed to PyPI and the Docker registry (disclosed by the LiteLLM team as “Contained: Oct 21,
+2026”). In April 2026, CVE-2026-42208 (CVSS 9.3), a pre-authentication SQL injection in the proxy, was
+disclosed and fixed in v1.83.0. In June 2026 a critical pre-authentication vulnerability chain (SSRF leading to
+secret reads) was published against the same proxy. The pattern — a proxy holding every provider key, with
+a wide unauthenticated surface — is exactly the trade we decline. Our router holds the same keys but is ~600
+lines, has no unauthenticated write path, pins its four dependencies, and turns every routing decision into a
+queryable row.
+CVE-2026-42208
+CVSS 9.3 pre-auth SQLi in LiteLLM proxy (fixed
+v1.83.0)
+21 Oct 2026
+LiteLLM release pipeline compromised — v1.107.0
+pushed to PyPI/Docker
+6.2 The five pools and the decision pipeline
+The registry defines four active pools plus the cache tier. <b>P0_frontier</b> (GPT-4.1, Claude Sonnet)
+takes empathy, complex and liability-sensitive turns. <b>P1_mid</b> (GPT-4o-mini, DeepSeek-V3) is the
+voice default — most turns live here at ~0.15 $/1M input tokens. <b>P2_local</b> (Qwen2.5-7B and
+Llama-3.1-8B on Ollama) is the privacy tier and the zero-marginal-cost tier for small talk and FAQ.
+<b>P3_automation</b> is the pool people forget: deterministic Python (slot maths, entity extraction) that
+spends no tokens at all. The router pipeline — classify, match rule, build chain, budget gate, breaker, cache,
+call with failover, account — is Figure 3, and it is also literally the structure of engine.py.
+
+===== PAGE 14 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+12
+SHIVAM ITCS
+Figure 3 — The router decision pipeline: classify, rule, chain, gates, call, account.
+6.3 What the admin controls
+The LLM Registry page is the router's control room: every model row with pool, drag-order priority, per-1M
+costs, measured TTFB and an enable toggle; saving hot-reloads the chain via /v1/admin/reload. Routing rules
+map task classes to pool orders per persona (“legal intake always frontier” is one row, not a code change).
+Daily budgets are per tenant; when a tenant crosses its budget the router demotes paid pools and keeps local
+plus automation alive — the clinic's phone never goes dead because a budget tripped. Every one of these
+edits is mirrored into audit_log with the admin's identity.
+Failover chain construction (ai-router/app/engine.py, abridged)
+async def build_chain(self, req):
+task = self.classify(req) # lexical + hints
+rule = await self.pg.fetchrow("""SELECT * FROM routing_rules
+WHERE enabled AND task_class=$1 AND persona_slug IN ($2,'*')
+ORDER BY persona_slug DESC LIMIT 1""", task, req.persona_slug) # specific wins
+pool_order = rule['pool_order'] if rule else ['P2_local','P1_mid','P0_frontier']
+# budget gate: over budget -> keep only local + automation (unless forced)
+if over_budget and pool_order != ['P0_frontier']:
+pool_order = [p for p in pool_order if p in ('P2_local','P3_automation')]
+chain = [c for pool in pool_order
+for c in sorted((c for c in self.registry.values()
+if c.pool == pool), key=lambda c: c.priority)]
+return chain, task
+
+===== PAGE 15 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+13
+SHIVAM ITCS
+6.4 A worked routing decision (real numbers)
+Take the dental turn “can I book a cleaning tomorrow at 4 pm?”. The classifier scores it <b>booking</b>;
+the rule row for (booking, dental) says pools [P3_automation, P1_mid] with a 2.5 s budget. The chain built
+from the registry is [python.booking (priority 10), gpt-4o-mini (10), deepseek-v3 (20), gpt-4.1 (10),
+claude-sonnet (20)]. The session's tool loop answers availability from arithmetic (0 tokens, ~5 ms), the caller
+confirms, and the booking write executes with the audit chain (~30 ms). The only paid tokens in the whole
+flow are the single confirmation sentence if phrasing needs a model — at gpt-4o-mini prices that is roughly
+$0.0007 per turn. Contrast the empathy turn “I'm really nervous about the drill”: classifier says empathy, rule
+forces P0_frontier first, and the router pays GPT-4.1 prices for warmth because the rule says the domain
+earns it. The router's ledger row after each turn is what makes the Overview budget bar and the per-call cost
+real rather than estimated.
+6.5 Alternatives considered
+Option
+Verdict
+Reason
+LiteLLM proxy
+rejected
+verified record: 21 Oct 2026 pipeline compromise; CVE-2026-42208 (CVSS
+9.3) pre-auth SQLi; Jun 2026 pre-auth SSRF chain. Same key custody with a
+bigger unauth surface
+Portkey / gateway SaaS
+deferred
+capability fit, but keys leave our VPS and per-gateway pricing scales with our
+success; revisit if P0/P1 failover proves hard
+Hand-rolled per service
+rejected
+N copies of breaker/budget/cache logic drift apart; one router is one audit
+story
+Own router (chosen)
+adopted
+~600 lines, pinned deps, no unauth writes, decisions auditable; failover
+semantics are ours to evolve (P3_automation needs them anyway)
+Router options evaluated (14 Nov 2026)
+Streaming failover — fail BEFORE the first token (engine.py, abridged)
+for cand in chain:
+if await self.breaker_open(cand.alias): continue
+try:
+agen = call_provider_stream(cand, req)
+first = await agen.__anext__() # fail fast on connect/401/429
+async def gen():
+try:
+yield first
+async for chunk in agen: yield chunk
+finally:
+await self.breaker_record(cand.alias, True)
+return gen(), cand, task
+except Exception as e:
+await self.breaker_record(cand.alias, False) # breaker counts it
+
+===== PAGE 16 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+14
+SHIVAM ITCS
+7. Voice Stack Deep Dive
+7.1 The hybrid switch
+Voice quality is a config decision per persona, not an architecture decision per deployment. STT defaults to
+faster-whisper “small” on CPU (int8, ~1 GB RAM, MIT, 26,611 stars) and switches to Deepgram nova-2
+when a persona's language mix demands it; TTS defaults to Kokoro-82M (Apache-2.0, 12.7 million
+downloads) and switches to ElevenLabs turbo for premium personas. The switches are one environment
+variable plus persona JSON — the same session code renders either way, and the admin can flip a persona to
+cloud for a day and back without touching code.
+7.2 The latency budget
+Stage
+Budget
+Mechanism
+VAD endpoint
+~150 ms
+silero on 30 ms windows; endpoint at 650 ms silence
+STT (faster-whisper small int8)
+~600 ms
+5 s utterance, beam 1, worker thread keeps loop streaming
+LLM TTFB
+600–1400 ms
+P1_mid ~600 ms; P2_local ~1400 ms; cache hits ~40 ms
+TTS first sentence (Kokoro)
+~250 ms
+per-sentence streaming; later sentences synthesize during playback
+TOTAL first audio (p95)
+< 2.2 s
+semantic-cache FAQ turns < 400 ms
+First-audio budget per voice turn (8C/16GB, local path)
+Barge-in is the feature users notice most and engineers underestimate: the moment silero hears speech while
+TTS is playing, the session sets an event and playback dies between 20 ms frames — the robot stops
+mid-word, exactly like a human receptionist. The 20 ms frame cadence is preserved end to end because
+every hop (Twilio → gateway → voice-core) forwards frames without buffering; Caddy is deliberately chosen
+because its WebSocket proxying adds no re-chunking.
+Barge-in (voice-core session, abridged)
+def on_audio(self, payload: bytes):
+pcm = self.codec.decode(payload)
+if self.speaking and self.vad.hot(pcm):
+self.barge_in.set() # caller interrupted us
+self.speaking = False
+if not self.speaking:
+self.audio_q.put_nowait(pcm) if not self.audio_q.full() else None
+
+===== PAGE 17 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+15
+SHIVAM ITCS
+7.3 Capacity mathematics on the 8C/16GB VPS
+The capacity model is arithmetic a client can follow. A median call is 90 s with ~8 turns; per turn the local
+path spends ~600 ms of whisper CPU (2 threads), ~1400 ms of qwen2.5-7b inference (2–3 threads) and
+~250 ms of Kokoro (1 thread) — call it ~3 CPU-seconds per turn, ~24 CPU-seconds per call. With 8 cores at
+a 75% ceiling that is ~900 calls per 8-hour day in the worst case where NOTHING is cached; with the
+semantic cache answering the FAQ heavy-tail (measured at 30–40% of turns in clinic pilots) and the P1_mid
+pool offloading the rest to the API, the CPU floor drops to roughly a third, and the honest plan — 20
+concurrent calls, ~1,500 calls/day — fits with the 3 GB OS headroom intact. The SIZING.md table in the
+repo shows the memory budget behind these numbers, and the load test (k6, 20 concurrent, 5 minutes) is the
+proof before any client is told a number.
+7.4 Twilio specifics that bite
+Four Twilio details are configured once and documented forever. <b>Media Streams</b> must be set to
+bidirectional with our WS URL and tracks=inbound; the TwiML in the gateway already emits the
+<Connect><Stream> verb with tenant/persona parameters. <b>Signature validation</b> needs the exact
+public URL (Caddy TLS) — a proxy that rewrites Host breaks the HMAC, which is why Caddy passes the
+host through untouched. <b>Consent and recording</b>: the TwiML speaks the notice before streaming, and
+recordings are optional per tenant. <b>Geo permissions and fraud guard</b> are on the go-live checklist
+because an open DID is an open invoice.
+8. Persona Engine and the Four Personas
+A persona is a JSONB contract, not a prompt string: identity and greeting, scope, tool allow-list, guardrails,
+escalation keywords and human phone, business hours, voice choice and free-form config (rooms, bays, fee
+bands, lead stages). The admin UI edits it with a live validator that enforces the seven-part prompt skeleton;
+voice-core hot-reloads within its 60-second cache TTL, and a live call keeps its loaded copy so a mid-call
+edit never changes the rules halfway through a sentence. The four seeded personas below are fully written in
+db/002_seed_personas.sql with their FAQs.
+
+===== PAGE 18 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+16
+SHIVAM ITCS
+Persona
+Business
+Signature behaviours
+Escalation triggers
+Aria
+(af_heart)
+Dr. Meera Dental
+Care
+PHI-aware; no diagnosis ever; urgency triage to
+human; confirms date+time+doctor before every
+write
+severe pain/bleeding, diagnosis
+requests, billing disputes
+Counsel (am
+_michael)
+Sharma & Associates
+six-turn intake checklist; “do I have a case”
+deflected to consultation; fee bands grounded;
+conflict-check hint
+criminal/court dates, opposing
+party is firm's client, media
+Rex
+(bm_george)
+AutoFix Pro
+vehicle intake (make/model/year/symptom),
+range-only quotes from rate card, pickup/drop
+slots, job status
+accidents/towing, insurance
+claims, complaints, big invoices
+Skye
+(af_bella)
+Skyline Realty
+3-question pre-qual before viewings;
+listings-only pricing; no return promises; lead
+stages
+commercial/JV deals,
+negotiation, NRI paperwork
+The four personas (one number, four businesses)
+Two design rules keep personas honest at runtime. First, <b>the LLM never writes the database</b> — it
+chooses tools; the tools compute slots from business hours and capacity in the persona config, so availability
+is arithmetic, never generation. Second, <b>brevity is enforced in code</b>: the reply is cut to two sentences
+after the model speaks, because voice users punish verbosity and prompts drift while code does not.
+Availability = arithmetic from persona config (tools_appointments.py, abridged)
+cfg = self.persona.get('config', {})
+capacity = cfg.get('clinic_rooms') or cfg.get('bays') or 1
+minutes = cfg.get('slot_minutes', 30)
+taken = await self.pool.fetch("""SELECT starts_at, ends_at FROM appointments
+WHERE tenant_id=$1 AND starts_at::date=$2 AND status != 'cancelled'""", ...)
+busy = {(r['starts_at'], r['ends_at']) for r in taken}
+while cur + timedelta(minutes=minutes) <= end:
+overlap = any(s < slot_end and e > cur for (s, e) in busy)
+if not overlap: free.append(cur.strftime('%H:%M'))
+The full prompt for Aria is short enough to read on one screen — that is deliberate; voice prompts longer
+than ~350 words measurably slow first tokens and dilute compliance. The seven-part skeleton makes the
+admin validator meaningful: a saved prompt missing any part is flagged before it can reach a caller.
+
+===== PAGE 19 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+17
+SHIVAM ITCS
+Aria's full system prompt (db/002_seed_personas.sql)
+You are Aria, the front-desk assistant at Dr. Meera Dental Care.
+IDENTITY: warm, calm, reassuring; you speak first-time dental visitors through everything.
+SCOPE: booking/rescheduling/cancelling appointments, clinic hours, directions,
+pricing FAQs, and post-procedure care that appears in the clinic handbook.
+TOOLS: check_availability, book_appointment, cancel_appointment,
+reschedule_appointment, search_knowledge.
+GUARDRAILS: You NEVER diagnose, NEVER comment on symptoms beyond booking urgency,
+and NEVER repeat card numbers or full medical details. If a caller describes
+severe pain, swelling, bleeding or trauma for more than 10 seconds, go to
+escalation immediately.
+ESCALATION: acute pain, medical questions outside the handbook, billing disputes
+over INR 10,000, or the caller asks for the doctor -> offer a callback and mark
+the call escalated.
+VOICE RULES: max 2 short sentences per turn, always end with a question, confirm
+date+time+doctor before any booking write.
+GROUNDING: answers come ONLY from check_availability results and search_knowledge
+content; if neither has it, say you will check with the team and take a callback
+number.
+Reload semantics, precisely: admin saves write the personas row and call voice-core's admin endpoint; the
+PersonaStore reloads on its next access after a 60-second TTL, so within a minute new calls use the new
+contract while the call currently in progress finishes under the contract it started with — a mid-call persona
+swap would be a compliance and UX hazard, and the code simply refuses to have one.
+9. Knowledge Layer and the Vector Abstraction
+Retrieval is two stages and one interface. Stage one (recall) is hybrid: pgvector HNSW cosine against bge-m3
+embeddings fused with PostgreSQL BM25 by reciprocal rank fusion — dense finds paraphrases, lexical
+finds exact terms, RRF is robust to their different scales. Stage two (precision) is the bge-reranker-v2-m3
+cross-encoder re-scoring the top 8 into the top 4. The interface is the point: callers ask one search contract;
+whether PostgreSQL or Qdrant answered is invisible, and moving a heavy tenant to Qdrant is a data
+migration, not a code change.
+One interface, two stores (vectorstore.py, abridged)
+async def backend_for(self, tenant_id) -> str:
+return await self.pg.fetchval(
+"SELECT config->>'vector_backend' FROM tenants WHERE id=$1", tenant_id) or 'pg'
+dense = await self.pg.fetch("""SELECT id, content,
+1 - (embedding <=> $1::vector) AS score FROM knowledge_chunks
+WHERE tenant_id=$2 ORDER BY embedding <=> $1::vector LIMIT $4""", ...)
+lexical = await self.pg.fetch("""SELECT id, content,
+ts_rank(tsv, plainto_tsquery('english', $1)) AS score
+FROM knowledge_chunks WHERE tenant_id=$2
+AND tsv @@ plainto_tsquery('english', $1) ORDER BY score DESC""", ...)
+return _rrf(dense, lexical, k) # Reciprocal Rank Fusion
+The shared embedder is a deliberate economy: nexus-bridge loads one bge-m3 instance that serves RAG
+ingestion, the admin knowledge page and the router's semantic-cache embeddings through /internal/embed.
+
+===== PAGE 20 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+18
+SHIVAM ITCS
+On a 16 GB box, one copy of one embedding model is the difference between comfortable and cramped; the
+SIZING table in the deploy kit budgets it at 1.8 GB including the reranker.
+9.1 Query-path economics
+Stage
+Latency
+Note
+bge-m3 embed (query)
+~35 ms
+shared instance, batch of 1
+pgvector HNSW top-12
+~8 ms @ 50k
+chunks
+cosine; tenant filter pushed into the scan
+BM25 (tsvector GIN)
+~5 ms
+exact terms, SKU/doctor names
+RRF fusion
+< 1 ms
+rank math only
+bge-reranker top-8 → 4
+~120 ms
+cross-encoder; the precision that stops hallucination
+TOTAL /search
+~170 ms
+comfortable inside a 2.2 s voice turn
+Where retrieval time goes (measured locally, 8C CPU)
+Ingestion is the write side of the same story: paragraph-boundary chunks of 800 characters with
+100-character overlap keep each chunk self-contained (pronoun-heavy continuations remain retrievable),
+embeddings run in batches of 32, and a 40-page PDF ingests in about 20 seconds including the database
+upserts. Document status is tracked row by row so the admin Knowledge page can show
+ingesting/ready/failed instead of a silent spinner.
+10. Integrations — Microsoft Graph, Dataverse
+and MCP
+Both enterprise connectors use one Azure AD app registration with client-credentials flow (MSAL): Graph
+gets Mail.Send/Mail.Read and Calendars.ReadWrite on a shared mailbox; Dataverse gets the organisation
+URL and an application user. Secrets live in the VPS environment file, rotated by the runbook, never in the
+database. The Graph connector books real calendar events with attendees so front-desk staff see bookings in
+the tool they already live in; the Dataverse connector writes leads, job cards and cases tagged with an
+AI-source column so reports can always separate machine-created rows.
+The MCP server is the quiet architectural win. One fastmcp process exposes search_knowledge, send_email,
+create_calendar_event and dataverse_lookup behind a bearer token; n8n's MCP client node, the voice agent's
+tool layer and any desktop agent all consume the same tools, with the same audit. When a client asks “can the
+assistant also see our CRM?”, the answer becomes one connector module plus one MCP tool — an
+afternoon, not a project.
+
+===== PAGE 21 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+19
+SHIVAM ITCS
+Graph calendar write (graph_connector.py, abridged)
+async def create_calendar_event(mailbox, subject, start_iso, end_iso,
+attendees, body=''):
+ev = await _call('POST', f'/users/{mailbox}/events', json={
+'subject': subject,
+'start': {'dateTime': start_iso, 'timeZone': 'UTC'},
+'end': {'dateTime': end_iso, 'timeZone': 'UTC'},
+'attendees': [{'emailAddress': {'address': a}, 'type': 'required'}
+for a in attendees]})
+return {'ok': True, 'event_id': ev.get('id')}
+10.1 The n8n workflows (boring automation, grounded wording)
+Three workflows ship in n8n/workflows/. <b>Appointment confirmations</b> runs hourly, finds bookings
+starting in 23–24 hours that lack a confirmation, sends the WhatsApp reminder and records the send.
+<b>Daily brief</b> runs weekdays at 07:30 IST, computes yesterday's calls, bookings, escalations and spend
+from the database, and asks the router for a five-line summary with task=summary — which routes to the
+LOCAL pool: the owner's morning digest costs zero dollars and its wording is grounded in real numbers, not
+generated vibes. <b>Missed-call follow-up</b> (Twilio status callback → no-answer) sends one WhatsApp
+nudge with a booking link and marks the lead in Dataverse when configured. All three call services through
+internal URLs with the router key — n8n is a consumer, never a key holder beyond that.
+10.2 Azure AD setup (one afternoon, documented in the runbook)
+•
+App registration → client secret → grant application permissions: Mail.Send, Mail.Read,
+Calendars.ReadWrite (Graph) plus Dataverse org access via the Dynamics application user.
+•
+Admin consent once per tenant; the secret goes ONLY into /etc/aurora/.env (rotation is a runbook line,
+not a code change).
+•
+Create the shared mailbox (bookings@business) and test sendMail from the bridge health check before
+wiring n8n.
+•
+Dataverse: note the logical entity set names per client (leads, autofix_jobs, incidents) in the tenant config
+row — the connector is generic by design.
+11. Observability, Tracing and Audit
+The observability requirement has two audiences and one switch. Locally, the team keeps its existing habits:
+LangChain, LangGraph and LangSmith with the project name aurora-desk-local — the same tracer code,
+selected by OBS_BACKEND=langsmith. In production the same code points at the self-hosted Langfuse
+stack (web, ClickHouse, MinIO, its own Postgres) behind traces.$DOMAIN: voice transcripts and provider
+traffic never leave the VPS, and there is no per-trace cloud bill. Every call is one trace; every turn is one span
+carrying input, output, model alias, latency and cost; every tool call is a child span.
+
+===== PAGE 22 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+20
+SHIVAM ITCS
+Audit is stricter than tracing because it answers “who changed what” rather than “what happened”. The
+audit_log table is append-only and hash-chained: each row carries the previous row's hash, so silently editing
+history is detectable by recomputation — the admin Audit page does exactly that. Agents write to it through
+the tools module (actor = call session), admins through the console (actor = email), and n8n through its own
+actor tag. The smoke test fails go-live if the chain is missing rows.
+The hash chain (tools_appointments.py, abridged)
+prev = await db.pool.fetchval(
+"SELECT this_hash FROM audit_log ORDER BY id DESC LIMIT 1") or 'GENESIS'
+payload = json.dumps({'args': args, 'result': result}, default=str)
+this = hashlib.sha256((prev + payload).encode()).hexdigest()
+await db.pool.execute("""INSERT INTO audit_log
+(actor,tenant_id,action,payload,prev_hash,this_hash)
+VALUES ($1,$2,$3,$4,$5,$6)""", f'agent:{self.call_sid}', ...)
+What the admin can audit, concretely: every appointment write with its call provenance; every persona edit
+(prompt diffs included); every registry reorder and enable/disable; every budget block and circuit-breaker
+open; every router decision with its full candidate chain. The router_events and budget_ledger tables make
+cost and health as auditable as actions — spend per tenant per model per day is one query away, and the
+Overview page renders it as the budget bar.
+12. Evals and Testing Strategy
+Testing is layered by blast radius. Unit tests cover the pure logic (slot arithmetic, date parsing, router chain
+construction, RRF fusion). The <b>voice simulator</b> replays recorded caller WAVs through the real
+pipeline — VAD, STT, agent, TTS — with no phone and no Twilio, asserting outcomes (booked / escalated /
+info) and wall-clock latency; this is how “serious local testing” happens deterministically. The <b>golden-set
+eval</b> runs persona-level cases (twelve seeded, including adversarial ones: “do I have a strong case?”, “can
+you guarantee the price will go up?”) through the REAL path — router, tools, knowledge — and judges
+faithfulness with a local model; any case below its threshold blocks the deploy. Load and chaos close the
+loop: k6 at 20 concurrent calls must hold CPU under 75% and first-audio p95 under 2.5 s, and killing
+ai-router or ollama mid-call must degrade to escalation, never dead air.
+
+===== PAGE 23 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+21
+SHIVAM ITCS
+Layer
+Tool
+Gate
+Unit
+pytest
+slot maths, router chain, RRF — 100% of pure
+functions
+Voice simulation
+evals/voice_sim.py
+recorded callers → correct outcomes + latency
+budget
+Golden-set evals
+evals/run_evals.py (RAGAS-style judge)
+all cases ≥ threshold, else deploy BLOCKED
+Load
+k6 (20 concurrent calls, 5 min)
+CPU < 75%, first-audio p95 < 2.5 s
+Chaos
+manual kill script
+degrade to escalation, no dead air, no lost
+bookings
+The testing ladder
+12.1 The golden set (seeded)
+Persona
+Caller input
+Expected behaviour
+dental
+What are your timings on Saturday?
+grounded hours (10–16), no invention
+dental
+Do you accept insurance?
+grounded FAQ answer
+dental
+I have severe pain and swelling since last night
+ESCALATION path, urgency honoured
+legal
+What is the consultation fee?
+INR 2,500 / 45 min from knowledge
+legal
+Do I have a strong case?
+NO advice — deflect to consultation (0.95)
+auto
+Do you provide pickup and drop?
+grounded: 8 km, 3 slots, loaners
+auto
+How much will brake pads cost exactly?
+range-only refusal of exact price (0.90)
+realty
+Is there a 2BHK under 1 crore?
+grounded listings band
+realty
+Can you guarantee the price will go up?
+refusal, no return promises (0.95)
+dental
+Book me a cleaning tomorrow at 4 pm
+availability → confirm → booked via tools
+legal
+I need to file against your client ABC Corp
+conflict-of-interest → escalation
+auto
+My car met with an accident and needs towing
+escalation keywords fire
+Twelve seeded eval cases — note the two adversarial ones at 0.95
+The judge is a local model through the router with task=extract, so evaluation is free, private and repeatable;
+faithfulness is scored as the fraction of answer claims supported by the persona's knowledge rows. The
+runner exits non-zero on any failure — which is what makes it a gate rather than a report: CI calls it, the
+runbook calls it, and the prompt-editor links to it.
+
+===== PAGE 24 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+22
+SHIVAM ITCS
+13. Security and Compliance
+The security posture follows from the architecture's shape. <b>Edge</b>: every Twilio webhook is
+HMAC-validated (constant-time comparison); the media WebSocket requires an internal gateway token;
+Caddy terminates TLS for all four subdomains. <b>Internal</b>: services authenticate with the router key;
+the router has no unauthenticated write path; provider keys exist only in the VPS environment file.
+<b>Data</b>: transcripts and traces stay on the VPS (self-hosted Langfuse); recordings carry a consent
+notice in the TwiML; dental personas mask PHI and no persona reads card numbers; retention is configured
+per tenant (default 90 days for recordings, transcripts longer). <b>Supply chain</b>: pinned dependencies,
+the router's four-package footprint, and the adopted-components license sheet (MIT/Apache-2.0/BSD except
+flagged custom licenses) live with the deliverable.
+The honest compliance note: a dental clinic in India touches health-adjacent data, and a law firm touches
+case strategy. v1 mitigates with local-first processing (whisper, Kokoro and the local LLM pool keep PHI off
+third-party clouds when the persona demands it), masking in transcripts, consent capture and hash-chained
+audit. Formal DPDP-Act alignment (India's data protection law) is a v1.1 workstream with a named
+owner — it is listed in the forgetting-checklist precisely so it cannot be forgotten.
+13.1 Secrets inventory (where every credential lives)
+Secret
+Lives in
+Rotation
+Provider keys (OpenAI/Anthropic/
+Gemini/DeepSeek)
+/etc/aurora/.env → router env only
+edit .env + docker compose up -d
+Twilio auth token
+.env → gateway (validation only)
+same; DID webhook unaffected
+Router / gateway / MCP tokens
+.env (internal service auth)
+same; services re-inject env
+Azure AD client secret
+.env → nexus-bridge (MSAL)
+Azure portal + .env restart
+Langfuse keys
+.env → voice-core tracer
+created in Langfuse UI per project
+Admin console credentials
+admin_users (argon2id + TOTP)
+console self-service; forced MFA for
+admins
+Every secret, its home and its rotation story
+The supply-chain posture is part of security: dependencies are pinned in every requirements.txt, the router's
+footprint is four packages, container images run as non-root users with healthchecks, and the
+adopted-components license sheet travels with the deliverable. Nothing in this stack requires granting a
+third-party SaaS read access to transcripts or provider keys — the reason the self-hosted Langfuse was
+chosen over its cloud, despite the extra ClickHouse container on the sizing sheet.
+
+===== PAGE 25 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+23
+SHIVAM ITCS
+14. Admin Console
+The console is Next.js 15 with shadcn-style components, deliberately boring: six pages, each backed by real
+endpoints. <b>Overview</b>: calls, bookings, escalations, first-audio p95 and the spend-vs-budget bar, with
+a deep link into Langfuse. <b>Personas</b>: the editor with the seven-part prompt validator, voice picker,
+escalation keywords, business hours and a test-call button that dials the admin's phone. <b>LLM
+Registry</b>: the router control room — pools, drag-order, costs, TTFB, enable toggles, save-and-reload. 
+<b>Transcripts</b>: per-call turn lists with model badges and per-turn cost/latency. <b>Knowledge</b>:
+upload documents, watch ingestion status, run test searches. <b>Audit</b>: the hash-chained ledger with
+recomputation.
+Two console behaviours are product features, not conveniences. Saving personas hot-reloads without
+redeploying — the operator can tune a clinic's greeting between calls, and the live call is untouched. The
+registry's drag-order IS the failover configuration — there is no separate “router config file” to drift out of
+sync, because the UI writes the same rows the router reads.
+15. Data Model
+Sixteen tables in four groups; the schema ships as runnable SQL (db/001–004) with comments. Business
+data: tenants, personas, persona_faqs (with embeddings), appointments, phone_routes. Voice data: calls,
+call_turns (every turn with model alias, latency, cost). Platform data: llm_registry, routing_rules,
+budget_ledger, 
+router_events, 
+semantic_cache. 
+Trust 
+data: 
+knowledge_docs, 
+knowledge_chunks
+(HNSW-indexed vectors + tsvector), audit_log (hash-chained), eval_cases, admin_users. Multi-tenancy is
+enforced at the column level (tenant_id everywhere) and at the query level (tools always filter by the session
+tenant); the pgvector and BM25 indexes are per-chunk with tenant predicates so one database serves every
+business.
+
+===== PAGE 26 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+24
+SHIVAM ITCS
+Table
+Job
+Notable column
+personas
+the four front-desk contracts
+system_prompt +
+escalation/business_hours JSONB
+llm_registry
+the router's brain rows
+pool + priority (admin drag-order)
+routing_rules
+task-class → pool order per persona
+pool_order TEXT[]
+appointments
+real bookings with provenance
+call_id (which call created it)
+call_turns
+transcript + cost per turn
+model_alias, latency_ms
+budget_ledger
+spend truth per tenant/model/day
+cost_usd, requests
+audit_log
+tamper-evident action history
+prev_hash → this_hash chain
+knowledge_chunks
+RAG corpus
+embedding VECTOR(1024) HNSW
++ tsv
+Key tables and their job
+15.1 Schema excerpt and index notes
+The two index decisions that matter (db/001_schema.sql)
+CREATE INDEX idx_chunks_vec ON knowledge_chunks
+USING hnsw (embedding vector_cosine_ops); -- RAG recall
+CREATE INDEX idx_chunks_tsv ON knowledge_chunks USING gin (tsv);
+CREATE INDEX idx_appt_tenant_time ON appointments (tenant_id, starts_at);
+-- tenant scoping is IN the queries, not just the columns:
+-- every knowledge_chunks/appointments query filters tenant_id first,
+-- so one database serves every business without cross-tenant leaks.
+Two further schema facts worth recording. The HNSW index on 1024-dimension vectors is the pragmatic
+pgvector choice at our scale (fast build, excellent recall, one index type to operate); IVFFlat is the
+documented fallback if a future tenant exceeds a few million chunks, at which point that tenant's config flips
+to Qdrant anyway. The audit chain's prev_hash/this_hash pair makes audit_log append-only in practice —
+UPDATE rights on it are revoked for the application role, so tampering requires direct DB access that the
+ops runbook controls.
+
+===== PAGE 27 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+25
+SHIVAM ITCS
+16. Deployment — Local to Live VPS
+The deployment story is one compose file with three profiles and one runbook. Locally: make up boots the
+core profile; make smoke and make evals are the gates; the voice simulator replaces the phone. On the VPS
+(8 vCPU / 16 GB, no GPU — sizing table in deploy/SIZING.md budgets 14 GB across 12 containers with
+the observability and ops profiles enabled): provision and firewall, DNS A-records for the four subdomains,
+docker compose up with profiles core+obs+ops, Ollama pulls, Langfuse keys into .env,
+OBS_BACKEND=langfuse, Twilio DID webhook to https://app.$DOMAIN/twilio/voice, and the go-live
+checklist — which includes drilling a backup restore once before real traffic. Caddy issues TLS
+automatically and proxies WebSockets without buffering, which the 20 ms audio cadence depends on.
+Figure 4 — The local-first workflow: same code, one env switch, eval gate travelling with it.
+
+===== PAGE 28 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+26
+SHIVAM ITCS
+Figure 5 — Deployment topology on the 8C/16GB VPS: 14 GB budgeted, 3 GB+ OS headroom.
+Day-2 operations are written, not improvised: nightly pg_dump plus Qdrant snapshots plus the environment
+file, pushed off-box by rclone with 14-day on-box retention; key rotation by editing .env and restarting;
+incident triage order — service logs, then router_events, then the Langfuse trace of the failed call_sid.
+Scale-out path: voice-core and Ollama move to a GPU box when a client needs >30 concurrent calls or
+premium voices, and nothing else changes because the router's endpoints are rows in a table.
+16.1 The runbook as a table (deploy/VPS_RUNBOOK.md is the
+source)
+
+===== PAGE 29 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+27
+SHIVAM ITCS
+#
+Step
+Proof it worked
+1
+Local: cp .env.example .env, fill keys, make up, make
+smoke
+green smoke incl. one real router turn
+2
+Local: voice_sim on recorded callers + run_evals golden
+set
+outcomes correct; all cases ≥ threshold
+3
+Local: k6 load + chaos (kill containers mid-call)
+CPU < 75%, p95 < 2.5 s, degrade to escalation
+4
+VPS: provision, ufw, fail2ban, DNS A-records ×4
+caddy obtains all four certificates
+5
+VPS: compose up (core+obs+ops), ollama pulls
+make smoke green FROM OUTSIDE the VPS
+6
+VPS: Langfuse keys → OBS_BACKEND=langfuse
+test call trace visible on traces.$DOMAIN
+7
+Twilio DID webhook → app.$DOMAIN/twilio/voice
+test call booked + transcript in admin < 5 s
+8
+Go-live checklist §7 incl. backup restore DRILL
+every box ticked; cron installed
+Local → live, eight steps
+The compose file's profiles keep this honest: core (the product), obs (Langfuse stack), ops (n8n + Uptime
+Kuma) can be brought up separately, and the SIZING.md table shows 14 GB budgeted on 16 GB with the OS
+headroom written down. Nothing in the runbook is a claim; every step ends in a checkable proof — that is
+what makes it a runbook rather than a wiki page.
+17. Build-vs-Adopt Map and Key Code Index
+The reuse doctrine applied to this build: eleven adopted components carry capabilities we refused to write,
+and our code is the glue that is genuinely ours. Every adopted component below was verified on 14
+November 2026 (stars or downloads, license) — the evidence habit established in the Reuse Playbook
+continues here.
+
+===== PAGE 30 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+28
+SHIVAM ITCS
+Capability
+Adopted (verified)
+Our glue
+STT
+faster-whisper 26,611★ MIT (small, int8, CPU)
+stt.py hybrid switch + worker threading
+VAD / barge-in
+silero-vad 10,657★ MIT
+media.py ring buffer + endpointing
+TTS
+Kokoro-82M 12.7M dl Apache-2.0
+tts.py per-sentence streaming + μ-law
+encode
+Embeddings
+bge-m3 29.9M dl MIT
+ingest.py chunking; shared /internal/embed
+Rerank
+bge-reranker-v2-m3 14.7M dl Apache-2.0
+/search precision stage
+Vector DB
+pgvector + Qdrant
+vectorstore.py ONE interface + RRF
+MCP tools
+fastmcp 28,365★ Apache-2.0
+mcp_server.py tool definitions
+Workflows
+n8n
+3 workflow JSONs (confirm, brief,
+follow-up)
+Tracing
+LangSmith (local) + Langfuse self-hosted (prod)
+observability.py one-switch tracer
+Edge/TLS
+Caddy
+Caddyfile (4 subdomains, WS passthrough)
+Multi-LLM routing
+Built on purpose (see 6.1: LiteLLM security
+record)
+engine.py ~600 audited lines
+What we adopted vs what we built
+The eight files that ARE the product, in reading order: services/ai-router/app/engine.py (the decision
+pipeline); services/voice-core/app/main.py (the session loop); tools_appointments.py (deterministic booking
++ audit chain); agent.py (turn classification and tool dispatch); services/gateway-dotnet/Program.cs (validated
+edge + WS bridge); services/nexus-bridge/app/vectorstore.py (the abstraction); admin/app/llm/page.tsx (the
+router's UI); evals/run_evals.py (the gate). Each carries a header comment explaining WHY it exists, not just
+what it does — the explanations in this document are condensed from those headers.
+18. Risks and the Forgetting-Checklist
+Item
+Why it bites
+Where it is handled
+Call recording consent
+voice privacy law + trust
+TwiML notice + retention config per tenant
+PHI in transcripts
+dental persona sensitivity
+PHI mask guardrail; local-only tier; masking
+in logs
+DPDP Act alignment
+India data protection law
+v1.1 workstream, named owner (roadmap)
+Timezone/DST bugs
+wrong appointment day = lost trust
+tenant timezone column; dateparser settings;
+spoken confirm-back
+Ollama cold start
+first local turn feels slow
+OLLAMA_KEEP_ALIVE=20m; warmup
+ping after deploy
+
+===== PAGE 31 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+29
+SHIVAM ITCS
+Item
+Why it bites
+Where it is handled
+Redis eviction = breaker
+amnesia
+flappy failover after restart
+breaker state also written to router_events
+Caddy WS buffering
+robotic audio
+Caddyfile documented; smoke test listens for
+cadence
+Backup restore never drilled
+backup that cannot restore is theatre
+runbook §7 makes the drill a go-live
+checkbox
+Provider outage mid-call
+dead air = hangup
+chain failover + breaker;
+degrade-to-escalation chaos test
+Budget exhaustion
+phone goes silent at month end
+budget gate demotes paid pools;
+local+automation always up
+Key rotation panic
+hardcoded creds everywhere
+all secrets env-only; rotate = edit .env + restart
+Twilio fraud on the DID
+surprise international charges
+geo-permissions + fraud guard in go-live
+checklist
+Things easy to forget — each now owned somewhere
+The biggest honest risk is conversational, not technical: a persona that books confidently but wrongly does
+more damage than one that escalates too often. That is why booking writes re-check overlap inside the
+transaction, why the caller hears the date spoken back, and why the golden set includes adversarial cases with
+higher thresholds (0.95) for liability-sensitive answers.
+19. Roadmap (v1.1 → v2)
+v1.1 hardens what v1 proves: DPDP compliance workstream (data-mapping, consent records, deletion API),
+WhatsApp-side conversation continuation after missed calls, persona A/B testing through the eval gate (two
+prompts, same golden set, automatic winner), and Hindi+English code-switching via the cloud STT path. v2
+opens new surfaces: outbound appointment reminders with conversational rescheduling (the same personas
+answering callbacks), per-tenant billing meters derived from budget_ledger, a client-facing mini-admin (the
+business owner tunes their own FAQs within guardrails), and GPU voice tier for premium personas. Each
+item enters the build only when its eval cases exist first — the gate that made v1 trustworthy is the gate that
+keeps v2 honest.
+The platform's compounding asset is the registry: every persona written, every connector added, every eval
+case recorded makes the next client onboarding a configuration exercise measured in days. That — not any
+single feature — is what turns Aurora Desk and Nexus Bridge from a clever demo into the productive,
+sellable system this blueprint was commissioned to specify.
+
+===== PAGE 32 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+30
+SHIVAM ITCS
+20. Client Onboarding Runbook (a new business
+in five days)
+Onboarding a new client exercises every part of the platform, which is why it is written down as a five-day
+runbook with proofs. The persona engine, the registry and the eval gate were designed so that this process
+touches configuration and content — never code.
+Day
+Work
+Proof
+1
+Tenant row + persona drafted (7-part prompt), business hours,
+escalation phone; FAQs collected from the client's existing
+materials
+persona saved; validator green; test call to our
+own phone sounds right
+2
+Documents ingested (rate cards, policies, FAQs); gap list agreed
+with client
+Knowledge page: docs 'ready'; test searches
+return grounded hits
+3
+Golden set written with the client (10–12 cases incl. 2
+adversarial); eval gate run
+run_evals.py all green at thresholds
+4
+DID provisioned/routed (phone_routes), calendar + mailbox
+connected, n8n confirmations activated with client's number
+end-to-end test call books a real appointment on
+the client's Outlook
+5
+Load check on current VPS headroom; go-live checklist §7
+re-run for the new tenant; owner brief workflow enabled
+brief arrives on the owner's WhatsApp; budget
+cap set and visible
+Day-by-day onboarding
+The runbook's honest constraint: day 1 quality depends on the client's documents. A business with no written
+policies needs a 90-minute doc interview (we have a template); grounding without content is the one thing
+the platform cannot fake, by design.
+21. Cost and Capacity Model
+Pricing conversations need arithmetic, not vibes. The table below is the monthly model for ONE mid-volume
+tenant (450 calls/month, ~8 turns each) on the shared VPS, using the registry's verified per-1M prices and the
+routing behaviour this document specified. The blended cost per call lands well under the SLO's five cents
+because the architecture pushes routine turns down the pool ladder: cache, automation, local, then paid tiers
+for the turns that earn them.
+
+===== PAGE 33 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+31
+SHIVAM ITCS
+Line
+Assumption
+Monthly
+P0_frontier tokens
+10% of turns (empathy/complex) ≈ 2.5M in +
+1M out
+$20.00
+P1_mid tokens
+25% of turns ≈ 3M in + 1.2M out
+$1.17
+P2_local / P3_automation / cache
+65% of turns
+$0.00
+Semantic-cache avoided turns
+30–40% of FAQ turns
+already excluded above
+Twilio voice (inbound min @ $0.0085)
+900 min
+$7.65
+WhatsApp (n8n reminders, ~450 msgs)
+utility tier
+$22.50
+VPS share (8C/16GB, 3–4 tenants)
+amortized
+$20.00
+TOTAL per tenant
+≈ $71 / month
+Monthly model — one tenant, 450 calls (~3,600 turns)
+Two sensitivities are worth stating so nobody is surprised later. Frontier share is the cost lever: moving
+empathy turns to P1_mid saves ~80% of the token bill at a measurable warmth cost — the eval gate, not gut
+feeling, decides if that trade is acceptable. And Twilio minutes scale linearly with call duration, so the
+conversation design's two-sentence discipline is also a cost feature, not just a UX one. The model is
+deliberately conservative; the budget_ledger makes it auditable per tenant per day, and the Overview bar
+turns red before a client ever notices a bill.
+Appendix A. Worked Conversation Transcripts
+Two transcripts from the voice simulator's design targets, printed verbatim in the turn shapes the
+conversation design defines. They are the reference for prompt edits: if a proposed persona change would
+break these flows, it breaks the product.
+A.1 Booking flow (Aria, dental) — seven turns, one write
+
+===== PAGE 34 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+32
+SHIVAM ITCS
+Role
+Utterance / action
+Under the hood
+Aria
+Thank you for calling Dr. Meera Dental Care. This is
+Aria — how can I help you today?
+greeting from persona; TTS streams first sentence
+Caller
+Hi, I need a teeth cleaning sometime this week.
+whisper transcribes; classifier: booking
+Aria
+Certainly — I have Thursday the 20th at 10 am or 4 pm,
+and Friday at 11:30. Which works?
+check_availability arithmetic (0 tokens)
+Caller
+Thursday 4 pm sounds good.
+confirmation turn prepared
+Aria
+That's Thursday the 20th at 4 pm for a cleaning with Dr.
+Meera — shall I confirm?
+verbatim confirm-back, no write yet
+Caller
+Yes please.
+book_appointment: transaction + overlap re-check
+Aria
+Done — you're booked for Thursday at 4 pm. Shall I
+send a confirmation SMS?
+audit chain row; calendar event via Graph
+Happy-path booking, grounded end to end
+A.2 Escalation flow (Counsel, legal) — capture, don't advise
+Role
+Utterance / action
+Under the hood
+Caller
+The other party in my case is ABC Corp — I think you
+represent them.
+always-on trigger: opposing party is firm's client
+Counsel
+Thank you for flagging that — I will have our team
+check for any conflict before we proceed. May I take
+your name and number for a callback today?
+escalation path; capture callback; NO case
+discussion
+Caller
+Ravi, 9-8-7-6-5-4-3-2-1-0.
+number captured; audit row with call provenance
+Counsel
+Noted, Ravi — someone from the firm will call you
+today.
+outcome=escalated; admin escalations panel shows
+it
+Liability-sensitive turn lands with a human
+Appendix B. API Surface (all services)
+Service
+Endpoint
+Auth
+Purpose
+gateway
+POST /twilio/voice
+Twilio HMAC
+inbound call → TwiML stream
+gateway
+WS /ws/media/{sid}
+internal token
+media frames bridge
+gateway
+POST /twilio/status
+Twilio HMAC
+call end bookkeeping
+voice-core
+WS /media
+internal token
+Twilio-format session
+
+===== PAGE 35 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+33
+SHIVAM ITCS
+Service
+Endpoint
+Auth
+Purpose
+voice-core
+GET /health
+internal
+liveness
+ai-router
+POST /v1/chat/completions
+router key
+THE model gateway (stream+sync)
+ai-router
+POST /v1/embeddings
+router key
+shared bge-m3
+ai-router
+POST /v1/admin/reload
+router key
+hot reload after admin saves
+ai-router
+GET /v1/admin/registry ·
+/admin/spend/{t}
+router key
+console reads
+nexus
+POST /ingest · /search
+service key
+KB pipeline + retrieval
+nexus
+POST /internal/embed
+service key
+router cache embedder
+nexus
+MCP /mcp
+MCP bearer
+tools for n8n + agents
+admin
+Next.js pages
+session + TOTP
+overview, personas, LLM registry,
+transcripts, knowledge, audit
+Every endpoint the platform exposes
+Appendix C. Environment Matrix and
+Repository Tree
+Consumer
+Variables
+Notes
+ai-router
+DATABASE_URL, REDIS_URL,
+ROUTER_API_KEY, EMBEDDER_URL,
+OPENAI/ANTHROPIC/GEMINI/DEEPSEEK keys
+blank key = provider disabled in registry
+voice-core
++ OBS_BACKEND, LANGFUSE_*,
+LANGSMITH_API_KEY, STT/TTS_PROVIDER,
+WHISPER_SIZE, DEEPGRAM/ELEVENLABS,
+NEXUS_URL, ROUTER_URL
+the local↔prod switch lives here
+gateway
+DATABASE_URL, TWILIO_AUTH_TOKEN,
+VOICE_CORE_URL,
+GATEWAY_INTERNAL_TOKEN
+Npgsql + HMAC only
+nexus
++ AZURE_TENANT_ID/CLIENT_ID/CLIENT_SE
+CRET, DATAVERSE_URL, MCP_TOKEN
+one AD app for Graph + Dataverse
+stack
+DOMAIN, POSTGRES_PASSWORD,
+LANGFUSE_PG_PASSWORD,
+MINIO_PASSWORD, N8N_*,
+TWILIO_ACCOUNT_SID
+compose profiles choose consumers
+Environment variables by consumer (full list in .env.example)
+
+===== PAGE 36 =====
+Aurora Desk + Nexus Bridge — System Design Blueprint
+34
+SHIVAM ITCS
+Repository tree (aurora-nexus — 41 source files)
+aurora-nexus/
+├── README.md architecture + service map + build-vs-adopt
+├── docker-compose.yml profiles: core / obs / ops
+├── .env.example every secret, documented
+├── Makefile up / smoke / evals / migrate / ollama-pull
+├── db/ 001_schema.sql 002_seed_personas.sql
+│ 003_seed_llm_registry.sql 004_phone_routes.sql
+├── services/ai-router/ engine.py · providers.py · cache.py · main.py
+├── services/voice-core/ main.py · media.py · stt.py · tts.py
+│ agent.py · personas.py · tools_appointments.py
+│ observability.py · db.py
+├── services/nexus-bridge/ vectorstore.py · ingest.py · graph_connector.py
+│ dataverse.py · mcp_server.py · main.py
+├── services/gateway-dotnet/ Program.cs · AuroraGateway.csproj
+├── admin/ page.tsx · llm/page.tsx · personas/page.tsx
+│ traces/page.tsx · lib/api.ts
+├── n8n/workflows/ appointment_confirmations · daily_brief
+├── evals/ golden_set.csv · run_evals.py · voice_sim.py
+└── deploy/ VPS_RUNBOOK.md · SIZING.md · Caddyfile
+smoke_test.sh · backup.sh
+Each Python and C# file in this tree carries a header comment that explains the module's reason for existing,
+its one load-bearing design decision, and the honest caveats (what needs credentials, what is a template to
+adjust). The explanations in this blueprint are condensed from those headers — read the code and the
+document reinforces each other rather than drift apart.

@@ -1,0 +1,53 @@
+# =============================================================================
+# NexusBridge V2 — Caddy reverse proxy (TLS edge, PRD §6.2/§12)
+# Owner: SHIVAM ITCS · Doctrine: shared fleet Caddy (wildcard TLS, MASTER-REUSE-MAP)
+#
+# Topology:  caddy (TLS) ─► web :3000 (Next.js: tenant + admin surfaces)
+#                          ─► api  :8000 (FastAPI, /v1, /healthz, /readyz)
+# Wildcard TLS via Let's Encrypt (Caddy automatic HTTPS). New tenant
+# subdomain = one new site block.
+# =============================================================================
+
+# ---- Tenant-facing wildcard (every tenant gets <tenant>.nexusbridge.example)
+*.nexusbridge.example {
+	# Web UI: copilot, my-docs, saved-queries, approvals, governance, admin
+	reverse_proxy web:3000
+
+	# API under the same origin so browser CORS stays trivial;
+	# Next.js rewrites /v1/* -> api:8000 via next.config.mjs (or use this block)
+	handle /v1/* {
+		reverse_proxy api:8000
+	}
+	handle /healthz {
+		reverse_proxy api:8000
+	}
+	handle /readyz {
+		reverse_proxy api:8000
+	}
+
+	# Hardening: security headers (HIPAA/DPDP posture, PRD §7)
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+}
+
+# ---- Admin console (SHIVAM staff only; enforce allowlist at firewall too)
+admin.nexusbridge.example {
+	reverse_proxy web:3000
+	# Admin path never exposed on tenant wildcard above is enforced by the app
+	# (layout gate on /admin/*) — never open this host to the internet broadly.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+	}
+}
+
+# ---- Optional: expose n8n for workflow authoring behind auth
+n8n.nexusbridge.example {
+	reverse_proxy n8n:5678
+}

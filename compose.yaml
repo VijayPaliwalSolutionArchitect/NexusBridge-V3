@@ -1,0 +1,181 @@
+# =============================================================================
+# NexusBridge V2 — docker-compose stack (single-VPS topology, PRD §6.2/§12)
+#
+#   nginx(Caddy) → web :3000
+#                → admin (served by same web Next.js app, /admin/*)
+#                → api :8000
+#                  → postgres+pgvector · qdrant · redis
+#                  → n8n (approval workflows, optional, commented by default)
+#                  → langfuse (observability, optional, commented by default)
+#
+# Hardening per PRD §7 NFRs:
+#   - ALL our containers run as non-root USER 10001:10001 (least privilege)
+#   - pinned image tags (digest-pinning suggested in prod via
+#     `docker buildx imagetools inspect <image>` and replacing the tag)
+#   - healthchecks on every service; depends_on uses condition: service_healthy
+#   - no secrets in this file — everything via .env / vault
+# =============================================================================
+
+x-our-base: &our-base
+  restart: unless-stopped
+  user: "10001:10001"          # non-root (NFR: run non-root)
+  security_opt:
+    - no-new-privileges:true
+  environment:
+    SIMULATE: "${SIMULATE:-1}"
+    LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+    DATABASE_URL: "${DATABASE_URL:-}"
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: "${POSTGRES_DB:-nexusbridge}"
+    POSTGRES_USER: "${POSTGRES_USER:-nexusbridge}"
+    POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-change-me-strong-password}"
+    REDIS_URL: "redis://redis:6379/0"
+    QDRANT_URL: "http://qdrant:6333"
+    AUTO_APPROVE_ENABLED: "${AUTO_APPROVE_ENABLED:-false}"
+    N8N_WEBHOOK_URL: "${N8N_WEBHOOK_URL:-}"
+    OBSERVABILITY_BACKEND: "${OBSERVABILITY_BACKEND:-none}"
+    LANGFUSE_HOST: "${LANGFUSE_HOST:-http://langfuse:3000}"
+    LANGFUSE_PUBLIC_KEY: "${LANGFUSE_PUBLIC_KEY:-}"
+    LANGFUSE_SECRET_KEY: "${LANGFUSE_SECRET_KEY:-}"
+    NEXT_PUBLIC_API_BASE: "http://api:8000"
+
+services:
+  # -------------------------------------------------------------------------
+  # Data spine
+  # -------------------------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:pg16   # pinned; digest-pin in prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-nexusbridge}"
+      POSTGRES_USER: "${POSTGRES_USER:-nexusbridge}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-change-me-strong-password}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexusbridge -d nexusbridge"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4        # pinned
+    restart: unless-stopped
+    volumes:
+      - qdrantdata:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:6333/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine              # pinned
+    restart: unless-stopped
+    # no persistence needed (cache only, per PRD: cache + rate-limit + session)
+    command: ["redis-server", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # -------------------------------------------------------------------------
+  # API spine (FastAPI: engine, connectors, MCP server, sync)
+  # -------------------------------------------------------------------------
+  api:
+    <<: *our-base
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.api
+    command: ["/entrypoint.sh"]
+    volumes:
+      - apidata:/data            # sqlite fallback + audit spill in SIMULATE
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/healthz', timeout=3).status==200 else 1)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  # -------------------------------------------------------------------------
+  # Web: ONE Next.js app serving tenant client (/copilot, /my-docs, ...)
+  # and admin console (/admin/*)  — white-label tenant UI + SHIVAM console
+  # -------------------------------------------------------------------------
+  web:
+    <<: *our-base
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+    command: ["node", "server.js"]
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  # -------------------------------------------------------------------------
+  # n8n — F9 approval workflows (OPTIONAL per PRD; comment out to skip)
+  # Self-hosted workflow engine: approval flows, digest scheduling, DM/email
+  # notifications. NexusBridge exposes approval intents via webhook.
+  # -------------------------------------------------------------------------
+  n8n:
+    image: n8nio/n8n:1.66.0               # pinned
+    restart: unless-stopped
+    environment:
+      N8N_SECURE_COOKIE: "false"          # local; tighten in prod
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    volumes:
+      - n8ndata:/home/node/.n8n
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5678/healthz >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+
+  # -------------------------------------------------------------------------
+  # Langfuse — F7 observability (OPTIONAL, prod default)
+  # MIT self-hosted LLM observability: traces, token/cost ledger, incidents
+  # -------------------------------------------------------------------------
+  langfuse:
+    image: langfuse/langfuse:2.103.1      # pinned
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-nexusbridge}:${POSTGRES_PASSWORD:-change-me-strong-password}@postgres:5432/langfuse"
+      NEXTAUTH_URL: "http://langfuse:3000"
+      NEXTAUTH_SECRET: "change-me-langfuse-secret"   # vault in prod
+      SALT: "change-me-langfuse-salt"
+      ENCRYPTION_KEY: "change-me-langfuse-encryption-key"
+      LANGFUSE_EMAIL_AUTH_DISABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/public/health >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  qdrantdata:
+  apidata:
+  n8ndata:

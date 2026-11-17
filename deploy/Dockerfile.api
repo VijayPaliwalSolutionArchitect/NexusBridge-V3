@@ -1,0 +1,42 @@
+# =============================================================================
+# NexusBridge V2 — API container (FastAPI + engine + connectors + MCP server)
+# Owner: SHIVAM ITCS · Doctrine: multi-stage, non-root, pinned deps.
+# NFRs (PRD §7): run non-root · least privilege · pinned deps · small image.
+# =============================================================================
+
+# ---- Stage 1: build (nothing compiled — pure python, but keeps the base
+#      consistent and lets us strip dev bits from the final image)
+FROM python:3.12-slim AS build
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /build
+COPY services/api/requirements.txt .
+# Full-pin via requirements.txt (lockfile philosophy from PRD §12.1)
+RUN pip install --user --no-warn-script-location -r requirements.txt
+
+# ---- Stage 2: runtime, NON-ROOT (UID 10001, NFR)
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PATH="/home/nexus/.local/bin:${PATH}"
+
+COPY --from=build /root/.local /home/nexus/.local
+COPY services/api /app/api
+COPY services/nexus_bridge /app/nexus_bridge
+COPY services/connectors /app/connectors
+COPY services/mcp /app/mcp
+COPY services/ai_router /app/ai_router
+COPY services/common /app/common
+COPY deploy/entrypoint.api.sh /entrypoint.sh
+
+WORKDIR /app
+# non-root user (NFR: run non-root; least-privilege app roles)
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin nexus \
+    && mkdir -p /data && chown -R nexus:nexus /app /data
+USER 10001:10001
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD python -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz',timeout=3)" || exit 1
+
+ENTRYPOINT ["/entrypoint.sh"]

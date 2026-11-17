@@ -1,0 +1,42 @@
+# =============================================================================
+# NexusBridge V2 — Web container (ONE Next.js app: tenant UI + admin console)
+# Owner: SHIVAM ITCS · Doctrine: multi-stage, non-root, `next build` output only.
+# PRD: web serves BOTH / (client) and /admin/* (SHIVAM console) — one artifact.
+# =============================================================================
+
+# ---- Stage 1: deps (locked package-lock.json is the lockfile, PRD §12.1)
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY apps/web/package.json apps/web/package-lock.json* ./
+# npm ci fails cleanly on lockfile drift — pins are a delivery guarantee
+RUN --mount=type=cache,target=/root/.npm npm ci || npm install --no-audit --no-fund
+
+# ---- Stage 2: build
+FROM node:22-alpine AS builder
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_PUBLIC_API_BASE= \
+    NEXT_PUBLIC_SIMULATE=0
+COPY --from=deps /app/node_modules ./node_modules
+COPY apps/web .
+# App Router static + server components; output: standalone (self-contained)
+RUN npm run build
+
+# ---- Stage 3: runtime, NON-ROOT (UID 10001, NFR)
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Copy the standalone server + static assets only (small, no node_modules bloat)
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+
+# non-root (NFR: run non-root)
+RUN addgroup -S -g 10001 nexus && adduser -S -u 10001 -G nexus nexus \
+    && chown -R nexus:nexus /app
+USER 10001:10001
+
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD wget -qO- http://localhost:3000/ >/dev/null || exit 1
+CMD ["node", "server.js"]

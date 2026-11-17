@@ -1,0 +1,45 @@
+# =============================================================================
+# NexusBridge V2 — .gitignore
+# Owner: SHIVAM ITCS (Vijay) · Doctrine: zero secrets, zero build artifacts,
+# zero local state in version control. If it is generated or sensitive,
+# it does not belong in git.
+# =============================================================================
+
+# ---- Secrets (never committed — PRD §7 credential-free doctrine) ----------
+.env
+.env.local
+*.env.local
+.env.*.local
+*.pem
+*.key
+
+# ---- Python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+# SIMULATE-mode sqlite fallback (db/migrations + engine tests land here)
+*.db
+*.sqlite3
+
+# ---- Node / Next.js ---------------------------------------------------------
+node_modules/
+.next/
+out/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+
+# ---- OS / editors -----------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
