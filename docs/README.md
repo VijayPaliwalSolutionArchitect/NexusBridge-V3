@@ -14,6 +14,9 @@ Welcome to the **NexusBridge V3** authoritative knowledge base. This directory c
 | Document | Purpose & When to Read |
 |---|---|
 | [`../README.md`](../README.md) | 60-second executive summary, 5-band architecture, ports matrix, quickstart commands |
+| [`OPERATIONS-HANDBOOK.md`](OPERATIONS-HANDBOOK.md) | **Complete Operations Handbook:** How to run, test, and verify that all systems are A-OK |
+| [`CAPABILITIES-AND-FEATURES.md`](CAPABILITIES-AND-FEATURES.md) | **Feature Inventory & UI/UX Pro:** 5-band capabilities, guardrails, and Front-End design details |
+| [`ROADMAP-AND-INTEGRATIONS.md`](ROADMAP-AND-INTEGRATIONS.md) | **Roadmap & Ecosystem:** Microsoft 365, Dataverse, Teams, OneNote, and autonomous intelligence |
 | [`deployment/WINDOWS-11-SETUP.md`](deployment/WINDOWS-11-SETUP.md) | Getting NexusBridge V3 running on **Windows 11** (verified commands, Python 3.14 fixes, zero-credential simulation) |
 | [`ONBOARDING-5DAY.md`](ONBOARDING-5DAY.md) | Day-by-day engineer onboarding path (from repo clone to deep internals) |
 | [`QUESTIONARY.md`](QUESTIONARY.md) | 35-question comprehensive Q&A — system design review, client demo, and architect interview prep |
