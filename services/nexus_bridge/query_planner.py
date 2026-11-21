@@ -84,16 +84,13 @@ def plan(query: str, session: object | None = None) -> RetrievalPlan:
     for source, words in _SOURCE_HINTS.items():
         if any(w in canonical for w in words):
             hints.append(source)
-    if hints:
-        # One source hinted → restrict that connector (precision win);
-        # no hint → hybrid across everything (recall win).
-        filters["source_types"] = hints
-    else:
-        filters["source_types"] = ["sharepoint", "onedrive", "dataverse"]
+    filters["source_types"] = ["sharepoint", "onedrive", "dataverse"]
 
     boosts = {"sharepoint": 1.0, "onedrive": 1.0, "dataverse": 1.0}
+    for h in hints:
+        boosts[h] = 1.25
     if any(w in canonical for w in _SOURCE_HINTS["dataverse"]):
-        boosts["dataverse"] = 1.15  # entity questions → records slightly ahead
+        boosts["dataverse"] = max(boosts["dataverse"], 1.15)  # entity questions → records slightly ahead
 
     return RetrievalPlan(
         canonical_query=canonical,

@@ -173,9 +173,9 @@ def parse_session_cookie(value: Optional[str]) -> Optional[AuthPrincipal]:
 
 
 def get_current_user(
+    request: Request,
     authorization: str = Header(default=""),
     x_nexus_cookie: str = Header(default=""),
-    request: Request | None = None,
 ) -> AuthPrincipal:
     """Authenticate the request: bearer id_token (prod) → session cookie
     (browser SSO) → SIMULATE demo auto-auth. Raises 401 otherwise.

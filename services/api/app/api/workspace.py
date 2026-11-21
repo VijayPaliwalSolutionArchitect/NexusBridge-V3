@@ -23,9 +23,17 @@ router = APIRouter(prefix="/v1", tags=["workspace"])
 
 
 def _card_out(c: Any) -> SourceCardOut:
-    return SourceCardOut(id=c.id, title=c.title, kind=c.kind, source=c.source,
-                         snippet=c.snippet, url=c.url, scope=c.scope,
-                         relevance=c.relevance, evidence=getattr(c, "evidence", []))
+    return SourceCardOut(
+        id=c.id,
+        title=c.title,
+        kind=getattr(c, "kind", getattr(c, "source", "document")),
+        source=getattr(c, "source", "sharepoint"),
+        snippet=getattr(c, "snippet", ""),
+        url=getattr(c, "url", ""),
+        scope=getattr(c, "scope", ""),
+        relevance=getattr(c, "relevance", 1.0),
+        evidence=getattr(c, "evidence", []),
+    )
 
 
 def _footer(answer: Any, total_ms: int, policy: str) -> AnswerFooterOut:
@@ -81,8 +89,10 @@ def my_documents(q: str = "opportunity", persona: str = "reader",
     docs: list[MyDocOut] = []
     for c in answer.sources:
         docs.append(MyDocOut(
-            id=c.id, title=c.title, source=c.source, scope=c.scope, url=c.url,
-            kind=c.kind, indexed=True, snippet=c.snippet, relevance=c.relevance,
+            id=c.id, title=c.title, source=c.source, scope=getattr(c, "scope", ""), url=c.url,
+            kind=getattr(c, "kind", getattr(c, "source", "document")),
+            indexed=True, snippet=c.snippet,
+            relevance=getattr(c, "relevance", 1.0),
         ))
     return MyDocsResponse(query=q, tenant_id=session.tenant_id, docs=docs)
 

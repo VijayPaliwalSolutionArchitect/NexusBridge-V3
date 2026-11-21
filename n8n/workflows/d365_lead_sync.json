@@ -1,0 +1,74 @@
+{
+  "name": "NexusBridge V3 - D365 Lead Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "d365-lead-webhook",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Dataverse Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.body.entityName}}",
+              "value2": "lead"
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Filter Leads",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "http://nexus-bridge:8090/ingest",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\n  \"source\": \"dataverse\",\n  \"record_id\": \"{{$json.body.id}}\",\n  \"title\": \"{{$json.body.fullname}}\",\n  \"content\": \"Lead: {{$json.body.fullname}}, Company: {{$json.body.companyname}}, Status: {{$json.body.statuscode}}\",\n  \"metadata\": {\"tenant_id\": \"{{$json.body.tenant_id || 'shivam-demo'}}\", \"entity\": \"lead\"}\n}"
+      },
+      "id": "3",
+      "name": "Ingest to NexusBridge Hybrid Store",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [720, 200]
+    }
+  ],
+  "connections": {
+    "Dataverse Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Leads": {
+      "main": [
+        [
+          {
+            "node": "Ingest to NexusBridge Hybrid Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {}
+}

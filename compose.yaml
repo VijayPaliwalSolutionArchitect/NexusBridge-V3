@@ -1,24 +1,19 @@
 # =============================================================================
-# NexusBridge V2 — docker-compose stack (single-VPS topology, PRD §6.2/§12)
+# NexusBridge V3 — docker-compose stack (Dual-Runtime Enterprise Architecture)
+# Owner: Vijay Paliwal / SHIVAM ITCS
 #
-#   nginx(Caddy) → web :3000
-#                → admin (served by same web Next.js app, /admin/*)
-#                → api :8000
-#                  → postgres+pgvector · qdrant · redis
-#                  → n8n (approval workflows, optional, commented by default)
-#                  → langfuse (observability, optional, commented by default)
-#
-# Hardening per PRD §7 NFRs:
-#   - ALL our containers run as non-root USER 10001:10001 (least privilege)
-#   - pinned image tags (digest-pinning suggested in prod via
-#     `docker buildx imagetools inspect <image>` and replacing the tag)
-#   - healthchecks on every service; depends_on uses condition: service_healthy
-#   - no secrets in this file — everything via .env / vault
+#   Band 1: gateway-dotnet :8085 (.NET 8 LTS Edge Ingress, Twilio HMAC, Media WS)
+#   Band 2: Telephony & Voice runtime integration (:8091)
+#   Band 3: nexus-bridge :8090 (Hybrid RAG, Chunking, Graph & Dataverse OData, FastMCP)
+#           ai-router / api :8000 (FastAPI 5-pool Router, Approvals, RBAC)
+#   Band 4: postgres+pgvector :5432 · qdrant :6333 · redis :6379
+#   Band 5: web :3000 (Next.js 15 Copilot Workspace & Admin Console)
+#   Addons: n8n :5678 (Enterprise Sync Workflows) · langfuse :3000 (Observability)
 # =============================================================================
 
 x-our-base: &our-base
   restart: unless-stopped
-  user: "10001:10001"          # non-root (NFR: run non-root)
+  user: "10001:10001"          # non-root (NFR: least privilege)
   security_opt:
     - no-new-privileges:true
   environment:
@@ -33,7 +28,9 @@ x-our-base: &our-base
     REDIS_URL: "redis://redis:6379/0"
     QDRANT_URL: "http://qdrant:6333"
     AUTO_APPROVE_ENABLED: "${AUTO_APPROVE_ENABLED:-false}"
-    N8N_WEBHOOK_URL: "${N8N_WEBHOOK_URL:-}"
+    N8N_WEBHOOK_URL: "${N8N_WEBHOOK_URL:-http://n8n:5678/webhook/}"
+    GATEWAY_URL: "http://gateway-dotnet:8085"
+    NEXUS_BRIDGE_URL: "http://nexus-bridge:8090"
     OBSERVABILITY_BACKEND: "${OBSERVABILITY_BACKEND:-none}"
     LANGFUSE_HOST: "${LANGFUSE_HOST:-http://langfuse:3000}"
     LANGFUSE_PUBLIC_KEY: "${LANGFUSE_PUBLIC_KEY:-}"
@@ -42,7 +39,7 @@ x-our-base: &our-base
 
 services:
   # -------------------------------------------------------------------------
-  # Data spine
+  # Band 4: Data spine
   # -------------------------------------------------------------------------
   postgres:
     image: pgvector/pgvector:pg16   # pinned; digest-pin in prod
@@ -54,6 +51,8 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/migrations/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nexusbridge -d nexusbridge"]
       interval: 10s
@@ -65,6 +64,8 @@ services:
     restart: unless-stopped
     volumes:
       - qdrantdata:/qdrant/storage
+    ports:
+      - "6333:6333"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:6333/healthz || exit 1"]
       interval: 15s
@@ -74,8 +75,9 @@ services:
   redis:
     image: redis:7.4-alpine              # pinned
     restart: unless-stopped
-    # no persistence needed (cache only, per PRD: cache + rate-limit + session)
     command: ["redis-server", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -83,7 +85,43 @@ services:
       retries: 10
 
   # -------------------------------------------------------------------------
-  # API spine (FastAPI: engine, connectors, MCP server, sync)
+  # Band 1: .NET 8 Ingress & Edge Gateway
+  # -------------------------------------------------------------------------
+  gateway-dotnet:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.gateway
+    restart: unless-stopped
+    ports:
+      - "8085:8085"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      Redis__ConnectionString: "redis:6379"
+      Postgres__ConnectionString: "Host=postgres;Port=5432;Database=nexusbridge;Username=nexusbridge;Password=${POSTGRES_PASSWORD:-change-me-strong-password}"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  # -------------------------------------------------------------------------
+  # Band 3: Nexus-Bridge Standalone RAG & FastMCP Service
+  # -------------------------------------------------------------------------
+  nexus-bridge:
+    <<: *our-base
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.nexus-bridge
+    ports:
+      - "8090:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+
+  # -------------------------------------------------------------------------
+  # Band 3: FastAPI Core Engine (Router, RBAC, Approvals, Connectors)
   # -------------------------------------------------------------------------
   api:
     <<: *our-base
@@ -109,8 +147,7 @@ services:
       retries: 10
 
   # -------------------------------------------------------------------------
-  # Web: ONE Next.js app serving tenant client (/copilot, /my-docs, ...)
-  # and admin console (/admin/*)  — white-label tenant UI + SHIVAM console
+  # Band 5: Web & Admin Console (Next.js 15)
   # -------------------------------------------------------------------------
   web:
     <<: *our-base
@@ -130,9 +167,7 @@ services:
       retries: 10
 
   # -------------------------------------------------------------------------
-  # n8n — F9 approval workflows (OPTIONAL per PRD; comment out to skip)
-  # Self-hosted workflow engine: approval flows, digest scheduling, DM/email
-  # notifications. NexusBridge exposes approval intents via webhook.
+  # Addon: n8n Enterprise Workflow Automations
   # -------------------------------------------------------------------------
   n8n:
     image: n8nio/n8n:1.66.0               # pinned
@@ -140,6 +175,8 @@ services:
     environment:
       N8N_SECURE_COOKIE: "false"          # local; tighten in prod
       N8N_DIAGNOSTICS_ENABLED: "false"
+    ports:
+      - "5678:5678"
     volumes:
       - n8ndata:/home/node/.n8n
     depends_on:
@@ -152,8 +189,7 @@ services:
       retries: 10
 
   # -------------------------------------------------------------------------
-  # Langfuse — F7 observability (OPTIONAL, prod default)
-  # MIT self-hosted LLM observability: traces, token/cost ledger, incidents
+  # Addon: Langfuse Observability
   # -------------------------------------------------------------------------
   langfuse:
     image: langfuse/langfuse:2.103.1      # pinned

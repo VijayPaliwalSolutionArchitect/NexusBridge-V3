@@ -1,8 +1,8 @@
 {
   "name": "@nexusbridge/web",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "NexusBridge V2 — M365 & D365 AI Copilot Workspace (tenant UI + admin console). Owner: SHIVAM ITCS.",
+  "description": "NexusBridge V3 — Enterprise Dual-Runtime AI Copilot & Voice Workspace (.NET 8 Edge + Python AI Router + Next.js 15). Owner: Vijay Paliwal / SHIVAM ITCS.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

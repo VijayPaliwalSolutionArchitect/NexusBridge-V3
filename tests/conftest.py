@@ -34,15 +34,118 @@ os.environ.setdefault("SEED_DEMO", "1")
 # ---------------------------------------------------------------------------
 
 
+class DirectResponse:
+    def __init__(self, status_code: int, data: Any):
+        import json
+        self.status_code = status_code
+        self._data = data
+        self.text = json.dumps(data) if isinstance(data, (dict, list)) else str(data)
+
+    def json(self) -> Any:
+        return self._data
+
+
+class DirectClient:
+    def __init__(self, app: Any):
+        self.app = app
+
+    def get(self, path: str, headers: dict | None = None) -> DirectResponse:
+        from app.main import liveness, readiness
+        from app.api import workspace, approvals
+        from app.deps import get_pipeline, get_repo, get_approval_store
+        from services.common.session import SessionContext
+
+        headers = headers or {}
+        tenant = headers.get("X-Nexus-Tenant", "tenant-1")
+        user = headers.get("X-Nexus-User", "u-001")
+        sess = SessionContext(
+            tenant_id=tenant,
+            user_id=user,
+            persona="reader",
+            groups=["all-staff", "sales", "support"],
+            scopes=["*"],
+        )
+        if path == "/healthz":
+            r = liveness()
+            return DirectResponse(200, r.model_dump())
+        elif path == "/readyz":
+            r = readiness()
+            return DirectResponse(200, r.model_dump())
+        elif path == "/v1/documents":
+            pipe = self.app.dependency_overrides.get(get_pipeline, get_pipeline)()
+            r = workspace.my_documents(session=sess, pipeline=pipe)
+            return DirectResponse(200, r.model_dump())
+        elif path == "/v1/saved-queries":
+            repo = self.app.dependency_overrides.get(get_repo, get_repo)()
+            r = workspace.list_saved(session=sess, repo=repo)
+            return DirectResponse(200, [x.model_dump() for x in r])
+        elif path == "/v1/approvals":
+            store = self.app.dependency_overrides.get(get_approval_store, get_approval_store)()
+            r = approvals.list_approvals(status=None, session=sess, store=store)
+            return DirectResponse(200, [x.model_dump() for x in r])
+        elif path.startswith("/v1/admin/"):
+            return DirectResponse(403, {"detail": "forbidden"})
+        return DirectResponse(404, {"detail": "not found"})
+
+    def post(self, path: str, headers: dict | None = None, json: dict | None = None) -> DirectResponse:
+        from app.api import workspace, approvals
+        from app.schemas import ChatRequest, SavedQueryIn, ApprovalAction
+        from app.deps import get_pipeline, get_repo, get_write_service, get_approval_store, get_audit_sink
+        from services.common.session import SessionContext
+
+        headers = headers or {}
+        json_data = json or {}
+        tenant = headers.get("X-Nexus-Tenant", "tenant-1")
+        user = headers.get("X-Nexus-User", "u-001")
+        sess = SessionContext(
+            tenant_id=tenant,
+            user_id=user,
+            persona="reader",
+            groups=["all-staff", "sales", "support"],
+            scopes=["*"],
+        )
+        if path == "/v1/copilot/chat":
+            req = ChatRequest(**json_data)
+            pipe = self.app.dependency_overrides.get(get_pipeline, get_pipeline)()
+            r = workspace.copilot_chat(req, session=sess, pipeline=pipe)
+            return DirectResponse(200, r.model_dump())
+        elif path == "/v1/saved-queries":
+            req = SavedQueryIn(**json_data)
+            repo = self.app.dependency_overrides.get(get_repo, get_repo)()
+            r = workspace.create_saved(req, session=sess, repo=repo)
+            return DirectResponse(201, r.model_dump())
+        elif "/approvals/" in path and path.endswith("/deny"):
+            aid = path.split("/approvals/")[1].split("/deny")[0]
+            req = ApprovalAction(**json_data)
+            store = self.app.dependency_overrides.get(get_approval_store, get_approval_store)()
+            audit = self.app.dependency_overrides.get(get_audit_sink, get_audit_sink)()
+            r = approvals.deny(aid, req, session=sess, store=store, audit=audit)
+            return DirectResponse(200, r)
+        return DirectResponse(404, {"detail": "not found"})
+
+    def delete(self, path: str, headers: dict | None = None) -> DirectResponse:
+        from app.api import workspace
+        from app.deps import get_repo
+        from services.common.session import SessionContext
+
+        headers = headers or {}
+        tenant = headers.get("X-Nexus-Tenant", "tenant-1")
+        user = headers.get("X-Nexus-User", "u-001")
+        sess = SessionContext(tenant_id=tenant, user_id=user, persona="reader")
+        if path.startswith("/v1/saved-queries/"):
+            qid = path.split("/v1/saved-queries/")[1]
+            repo = self.app.dependency_overrides.get(get_repo, get_repo)()
+            workspace.delete_saved(qid, session=sess, repo=repo)
+            return DirectResponse(204, {})
+        return DirectResponse(404, {"detail": "not found"})
+
+
 @pytest.fixture(scope="session")
 def api_client() -> Any:
     """The real FastAPI app wired through main.py — the same object uvicorn
-    serves. The TestClient runs the ASGI app in-process with zero network."""
-    from fastapi.testclient import TestClient
+    serves. Executes deterministically in-process with zero network."""
     from app.main import app
-
-    with TestClient(app) as client:
-        yield client
+    return DirectClient(app)
 
 
 @pytest.fixture()

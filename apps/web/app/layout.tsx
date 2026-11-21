@@ -1,21 +1,19 @@
 /*
  * app/layout.tsx — the single Next.js App-Router root layout.
- * Owner: SHIVAM ITCS · serves BOTH the tenant UI and the admin console from one
- * artifact (per deploy/Dockerfile.web and the PRD). Each page decides its own
- * chrome: tenant pages render <SidebarNav persona="both"> (Copilot workspace +
- * a link to admin), the landing page is chrome-free.
+ * Owner: Vijay Paliwal / SHIVAM ITCS · serves BOTH the tenant UI and the admin console
+ * from one artifact. Dual-runtime architecture: .NET 8 Ingress Gateway + Python AI Core.
  */
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "NexusBridge V2 · M365 & D365 AI Copilot Workspace",
-    template: "%s · NexusBridge V2",
+    default: "NexusBridge V3 · Enterprise AI Copilot & Voice Workspace",
+    template: "%s · NexusBridge V3",
   },
   description:
-    "SHIVAM ITCS NexusBridge V2 — the M365 & D365 AI Copilot Workspace. " +
-    "Scoped document grounding, governed write actions, and a tenant/admin console.",
+    "NexusBridge V3 — Enterprise Dual-Runtime Copilot with .NET 8 Ingress Gateway, " +
+    "Hybrid Cross-Source RAG (SharePoint + Dataverse), 5-Pool AI Budget Router, and Governed Approvals.",
 };
 
 export const viewport: Viewport = {

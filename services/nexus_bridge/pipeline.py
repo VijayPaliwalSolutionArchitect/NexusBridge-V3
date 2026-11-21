@@ -70,13 +70,21 @@ class NexusPipeline:
         self.prompt_builder = rag_prompt_builder or default_rag_prompt
 
     # ------------------------------------------------------------------ public
-    def answer(self, query: str, tenant_id: str, session: SessionContext, opts: dict | None = None) -> GroundedAnswer:
+    def answer(self, query: str, tenant_id: str, session: Optional[SessionContext] = None, opts: dict | None = None) -> GroundedAnswer:
         """Ask the copilot a question; returns a grounded answer + citations.
 
         opts: {"use_cache": bool (default True), "stream": bool} — the HTTP
         layer forwards these; streaming chunking happens at the API router, the
         pipeline always computes the full grounded answer then chunks.
         """
+        if session is None:
+            session = SessionContext(
+                tenant_id=tenant_id,
+                user_id="system",
+                persona="sysadmin",
+                scopes=["*"],
+                groups=["all-staff", "sales", "dept-sales", "support", "dept-support", "security"],
+            )
         opts = opts or {}
         ctx = PipelineContext()
         plan = make_plan(query, session)
@@ -87,11 +95,18 @@ class NexusPipeline:
             key = cache_key(plan, tenant_id, session.persona)
             raw = self.cache.get_answer(tenant_id, key)
             if raw:
-                cached = GroundedAnswer(**{k: v for k, v in raw.items() if k in {
-                    "answer", "cost_usd", "token_usage", "trace_id", "model", "retrieval_ms", "warnings"}})
-                cached.sources = [SourceCard(**c) for c in raw.get("citations", [])]
+                sources = [SourceCard(**c) for c in raw.get("citations", [])]
+                cached = GroundedAnswer(
+                    answer=raw.get("answer", ""),
+                    sources=sources,
+                    cost_usd=float(raw.get("cost_usd", 0.0)),
+                    token_usage=raw.get("token_usage", {}),
+                    trace_id=f"cached:{raw.get('trace_id', '')} (original {ctx.trace_id})",
+                    model=raw.get("model", ""),
+                    retrieval_ms=raw.get("retrieval_ms", 0),
+                    warnings=raw.get("warnings", []),
+                )
                 cached.claims = raw.get("claims", [])
-                cached.trace_id = f"cached:{cached.trace_id} (original {ctx.trace_id})"
         if cached is not None:
             return cached
 

@@ -37,6 +37,12 @@ yarn-error.log*
 pnpm-debug.log*
 *.tsbuildinfo
 
+# ---- .NET / C# -------------------------------------------------------------
+bin/
+obj/
+*.user
+*.suo
+
 # ---- OS / editors -----------------------------------------------------------
 .DS_Store
 Thumbs.db

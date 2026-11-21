@@ -1,0 +1,1361 @@
+--- PAGE 1 ---
+SYSTEM DESIGN & BUILD BLUEPRINT
+Aurora DeskAurora Desk
+& Nexus Bridge& Nexus Bridge
+A production blueprint and working monorepo for a
+multi-domain AI receptionist and its integration hub:
+hybrid local/cloud voice, four business personas, one
+phone number, real appointment writes, and an
+owned multi-LLM router — .NET Core, Python,
+PostgreSQL/pgvector, Redis, Qdrant, n8n and
+Langfuse working as one.
+SHIVAM ITCS
+Deliverables: PRD v2 · architecture & information flow · router deep-dive ·
+key code files · admin & audit · VPS deployment runbook (8C/16GB)
+Companion monorepo: aurora-nexus (41 source files, runnable)
+NOVEMBER 2026 · EDITION 1.0
+
+--- PAGE 2 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+i
+SHIVAM ITCS
+Table of Contents
+ 3
+1. How to Use This Handbook
+ 4
+2. Your Workshop — Install Everything (Phase 0)
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 4
+2.1 The tools, and why each one earns its place
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 5
+2.2 VS Code extensions (the only ones that matter here)
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 5
+2.3 Accounts and keys (what/why/where, cost-aware)
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 5
+2.4 Get the repo and configure once
+ 6
+3. Concepts Crash Course — the 14 Ideas Behind the Build
+ 7
+4. Architecture and Codebase Anatomy
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 9
+4.1 The repo tree, annotated
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 9
+4.2 Ports, hosts, and the two run modes
+ 10
+5. The Gradual Build — Phases 1 to 8, Checkpointed
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 10
+5.1 Phase 1 — The database (WHY first: everything reads it)
+  .  .  .  .  .  .  .  .  .  .  .  . 11
+5.2 Phase 2 — ai-router standalone (WHY second: no audio, pure decisions)
+  .  .  .  .  .  .  .  .  .  .  . 12
+5.3 Phase 3 — nexus-bridge + your first RAG (WHY: grounding before voice)
+  .  .  .  .  .  .  .  .  .  . 13
+5.4 Phase 4 — voice-core with NO phone (WHY: rehearse before you perform)
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 13
+5.5 Phase 5 — gateway, tunnel, and your FIRST REAL CALL
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 14
+5.6 Phase 6 — the React surfaces (admin console + client portal)
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 15
+5.7 Phase 7 — automation + the observability switch
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 15
+5.8 Phase 8 — the gates: evals, load, chaos
+ 16
+6. Debugging in VS Code — breakpoints across four runtimes
+ 17
+7. The Two React Surfaces — admin vs client portal
+ 18
+8. The Assembly Catalog — Every Repo and Model We Adopted
+ 19
+9. Class and Method Glossary — the code, explained
+ 21
+10. Configurability — Change Everything Without Code
+ 21
+11. Code Standards and Git Hygiene (learn the habits now)
+ 22
+12. Troubleshooting Encyclopedia (Win11-specific)
+ 23
+13. Graduation — From Your PC to the VPS
+
+
+--- PAGE 3 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+1
+SHIVAM ITCS
+23
+Appendix A. Command Cheat Sheet
+ 23
+Appendix B. Environment Variables by Consumer
+ 24
+14. Twilio From Zero (read this BEFORE Phase 5)
+ 25
+15. Reading docker-compose.yml Like an Author
+ 26
+16. Two Recipes You Will Need Soon
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 26
+16.1 Add a fifth persona end-to-end (an afternoon)
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 26
+16.2 Add a new model provider to the router (one branch)
+ 26
+17. Reading Logs and Traces Like a Professional
+  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  .  . 27
+17.1 Self-test — answer before calling yourself ready
+ 27
+Appendix C. Your 30-Day Learning Path After This Handbook
+
+
+--- PAGE 4 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+2
+SHIVAM ITCS
+1. How to Use This Handbook
+This handbook teaches you to BUILD the Aurora Desk + Nexus Bridge platform on your own Windows 11
+PC, step by step, assuming you are new to AI project development. It is the field manual for the companion
+monorepo (aurora-nexus), which already contains every file this document references — so your job is to
+assemble, run, and understand, in that order. Every tool, repository, model, class and concept follows the
+same triple: <b>WHAT</b> it is, <b>WHY</b> it exists (the problem it solves), and <b>WHERE</b> it is
+used in this project. When you finish Phase 8 you will have made a real phone call to an AI receptionist you
+built, traced it end to end, and gated it with automated evaluations — the same discipline production teams
+use.
+Three reading rules. First, <b>never skip a checkpoint</b>: every phase ends with something you can SEE (a
+table, a JSON reply, a phone call); if the checkpoint fails, fix it before moving on — each phase assumes the
+previous one works. Second, <b>type the commands</b> instead of pasting blindly: muscle memory is half
+of learning, and PowerShell will teach you its moods early. Third, when something breaks, go to Chapter 12
+(troubleshooting encyclopedia) before guessing — the Win11-specific failure modes are all catalogued there
+with fixes.
+Phase
+You build
+Checkpoint you can see
+0
+Workshop: tools, accounts, keys, repo
+every tool answers its --version
+1
+Database: PostgreSQL + pgvector + seeds
+DBeaver shows 16 tables, 4 personas
+2
+ai-router running standalone
+router_events row shows the chosen pool chain
+3
+nexus-bridge + first RAG document
+/search returns your PDF's words with scores
+4
+voice-core without any phone
+voice_sim transcript + a booking row
+5
+.NET gateway + ngrok + a REAL call
+your phone hears Aria; transcript logged
+6
+Admin console + client portal (React)
+personas editable; owner dashboard live
+7
+n8n automation + LangSmith/Langfuse
+daily brief arrives; trace UI shows your call
+8
+Evals, load test, chaos drill
+all gates green = ready for the VPS runbook
+ What you will build, phase by phase
+Estimated total effort: 4–6 focused days for a new AI developer, of which downloads and model weight
+fetching are about two hours. The long pole is not code — the repo is written — it is understanding, and this
+handbook is engineered for exactly that.
+
+
+--- PAGE 5 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+3
+SHIVAM ITCS
+2. Your Workshop — Install Everything (Phase
+0)
+2.1 The tools, and why each one earns its place
+Tool (version)
+WHAT it is · WHY we need it
+Verify
+VS Code (latest)
+editor · best-in-class Python/JS/.NET debugging, extensions
+below
+code --version
+Git for Windows
+version control · clone the repo, commit your learning
+git --version
+Docker Desktop 4.35+
+(WSL2 backend)
+containers · runs Postgres/Redis/Ollama exactly as on the VPS
+docker version
+WSL2 (via wsl --install)
+Linux subsystem · Docker Desktop's engine; fixes Windows
+path/CRLF pains
+wsl --status
+Python 3.12.x (exact)
+language of router/nexus/voice · audioop module needs 3.12,
+breaks on 3.13
+python --version
+Node.js 20 LTS
+React runtime · admin console + client portal (Next.js 15)
+node -v
+.NET SDK 8.0
+gateway runtime · Twilio edge service is C# (LTS,
+enterprise-friendly)
+dotnet --version
+ngrok (free) or cloudflared
+tunnel · gives your PC a public HTTPS URL so Twilio can call
+you
+ngrok version
+DBeaver Community
+database GUI · SEE your tables, rows, vectors — learning
+accelerant
+launch and connect
+Windows Terminal
+modern shell host · tabs for the 5 services you will run
+preinstalled on Win11
+ Install list — WHAT / WHY / WHERE, with verification
+Install order matters (avoid the classic Win11 pain)
+  <b>1. WSL2 FIRST</b>: open PowerShell as Administrator, run <b>wsl --install</b>, reboot. Docker
+Desktop needs it; installing Docker before WSL2 is the #1 beginner failure.
+ <b>2. Docker Desktop</b>: download, install with “Use WSL 2 based engine” checked, launch once,
+wait for the whale icon to go steady.
+ <b>3. Language toolchains</b>: Python 3.12 from python.org (tick “Add to PATH”), Node 20 LTS
+from nodejs.org, .NET 8 SDK from dotnet.microsoft.com.
+ <b>4. The rest</b>: Git for Windows (choose “Checkout as-is” to avoid CRLF rewrites — see 12.2),
+ngrok (make a free account to keep the authtoken), DBeaver, VS Code.
+
+
+--- PAGE 6 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+4
+SHIVAM ITCS
+2.2 VS Code extensions (the only ones that matter here)
+Extension
+Why it earns an install slot
+Python + Pylance
+IntelliSense and the debugger you will attach to the three Python services
+Ruff
+instant linting; the repo's code style is Ruff-clean
+C# Dev Kit
+F5 debugging for the .NET gateway
+ESLint + Tailwind CSS IntelliSense
+the admin/portal React work
+Docker (ms-azuretools)
+one-click container logs/attach; compose file highlighting
+REST Client
+send .http requests to the router without leaving the editor
+GitLens
+see who wrote each line — useful when the repo is your textbook
+ Extensions — what each one does for THIS project
+2.3 Accounts and keys (what/why/where, cost-aware)
+Account
+WHAT/WHY
+Free tier? WHERE the key goes
+Twilio
+voice: buys the phone number, carries the call
+media (trial credit covers it)
+yes · TWILIO_AUTH_TOKEN in .env
+OpenAI
+P0/P1 pools (gpt-4.1, gpt-4o-mini) · $2-3 of
+credit enough for the whole handbook
+no · OPENAI_API_KEY
+DeepSeek (optional)
+cheap P1 diversity · skip if you want only
+OpenAI
+pay-as-you-go · DEEPSEEK_API_KEY
+LangSmith
+trace visualization while you develop (team's
+existing habit)
+free dev tier · LANGSMITH_API_KEY
+ngrok
+public URL to your PC for the Twilio webhook
+free (URL changes each restart) · authtoken
+config
+Azure (Phase 10
+optional)
+Graph/Dataverse connectors — NOT needed to
+finish Phases 0-9
+free trial · AZURE_* in .env
+ Accounts — what you sign up for and what it costs today
+2.4 Get the repo and configure once
+
+
+--- PAGE 7 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+5
+SHIVAM ITCS
+PowerShell — workspace + repo + .env
+mkdir C:\dev; cd C:\dev
+# clone or copy the aurora-nexus folder here, then:
+cd aurora-nexus
+Copy-Item .env.example .env
+code . # open the workspace
+# Edit .env: set POSTGRES_PASSWORD, ROUTER_API_KEY, GATEWAY_INTERNAL_TOKEN,
+# MCP_TOKEN, PORTAL_TOKEN_DEMO (any random strings), OPENAI_API_KEY,
+# LANGSMITH_API_KEY, TWILIO_AUTH_TOKEN. Leave Azure blank for now.
+WHAT .env is: one file of secrets and settings that Docker Compose injects into containers and that you also
+load into PowerShell for native runs. WHY: the 12-factor app rule — config lives in environment, never in
+code — which is what makes the same code run on your laptop and the VPS. WHERE: every service reads it
+at startup; Chapter 10 lists who reads what.
+3. Concepts Crash Course — the 14 Ideas
+Behind the Build
+Read this chapter twice: once now, once after Phase 5 when the pieces are alive. Each concept gets WHAT
+(plain definition), WHY (the problem it solves), WHERE (its home in this project). No math you do not
+need.
+Concept
+WHAT · WHY · WHERE (condensed; full text in blueprint §6–9)
+LLM API + tokens
+a text-in/text-out HTTP service billed per token (token ≈ ¾ word) · WHY: intelligence without
+training models · WHERE: ai-router /v1/chat/completions is the ONE door to every model
+Embeddings + vector
+search
+text → a 1024-number vector; similar meanings land near each other; search by distance · WHY: find
+by MEANING, not keywords · WHERE: bge-m3 model; pgvector column + HNSW index in
+knowledge_chunks
+RAG
+Retrieve (search your docs) then Generate (answer FROM those chunks) · WHY: grounded answers,
+no invention · WHERE: nexus-bridge /ingest + /search, persona tool search_knowledge
+pgvector + HNSW
+Postgres extension storing vectors + a graph index for fast nearest-neighbor · WHY: one database for
+rows AND vectors · WHERE: db/001_schema.sql, idx_chunks_vec
+Hybrid retrieval +
+RRF
+dense (meaning) + BM25 (exact words) merged by Reciprocal Rank Fusion · WHY: paraphrases
+AND exact terms both found · WHERE: vectorstore.py _rrf, k=60
+Reranker
+a cross-encoder re-scores the top 8 chunks into the best 4 · WHY: precision stage that keeps
+hallucination out · WHERE: bge-reranker-v2-m3 in main.py /search
+VAD
+Voice Activity Detection: is someone speaking RIGHT NOW · WHY: endpointing + barge-in ·
+WHERE: silero-vad in media.py UproarVAD
+STT
+speech → text · WHERE: faster-whisper small int8 locally (stt.py), Deepgram as cloud switch
+TTS
+text → speech · WHERE: Kokoro-82M locally (tts.py), ElevenLabs as premium switch; streamed
+PER SENTENCE so first audio is fast
+
+
+--- PAGE 8 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+6
+SHIVAM ITCS
+Concept
+WHAT · WHY · WHERE (condensed; full text in blueprint §6–9)
+Media streams +
+μ-law
+Twilio sends 20 ms audio frames over a WebSocket in 8 kHz μ-law · WHY: real-time bidirectional
+voice · WHERE: gateway WS pump → voice-core /media; MuLawCodec
+Agent + tool calling
+the LLM chooses a named function with JSON args; YOUR code executes it · WHY: LLMs must
+never write your DB directly · WHERE: agent.py _tool_specs → tools_appointments.dispatch
+Model routing + pools
+classify each turn, pick the cheapest capable brain; failover chain · WHY: cost + latency + privacy
+per turn · WHERE: engine.py build_chain; registry + routing_rules tables
+Circuit breaker +
+cache
+skip providers that are failing; answer repeats from cache · WHY: resilience + near-free FAQ turns ·
+WHERE: Redis keys cb:* in engine.py; cache.py exact + semantic tiers
+Tracing
+(LangSmith/Langfuse)
+one tree per call showing every step's input/output/latency · WHY: see what the robot thought ·
+WHERE: observability.py one-switch tracer
+ The concepts, in learning order
+Two ideas deserve three extra sentences because beginners trip on them. <b>Tool calling is not magic</b>:
+the model outputs a JSON fragment naming a function you registered; nothing runs until your Python
+executes it — which is why our appointment maths is exact (it is arithmetic in tools_appointments.py, not
+generation). <b>Semantic caching is not string matching</b>: “do you take insurance?” and “do you accept
+insurance?” produce nearby embeddings, so a cosine similarity of 0.97+ serves the cached answer in ~40 ms
+instead of paying a provider — this is the cache tier that makes clinic phone bills boring.
+4. Architecture and Codebase Anatomy
+The system is five bands (Figure 1): telephony edge, voice intelligence, knowledge/integrations, data, and the
+control plane. On your PC those bands map onto THREE layers (Figure 2): native Windows processes you
+edit and reload in seconds, Docker containers for stateful and heavy components, and cloud services that
+only need keys. The architecture chapter of the blueprint (in the repo's companion PDF) explains the design;
+here we focus on what runs WHERE on Win11 and WHY that split.
+
+
+--- PAGE 9 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+7
+SHIVAM ITCS
+ Figure 1 — The five-band architecture (from the blueprint; the same picture you are building locally).
+ Figure 2 — Your Win11 workstation: native layer for fast iteration, Docker for state + heavy models, cloud for keys.
+
+
+--- PAGE 10 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+8
+SHIVAM ITCS
+4.1 The repo tree, annotated
+aurora-nexus — what every folder owns (separation of concerns)
+aurora-nexus/
+├── db/ SQL is the ONLY schema authority (16 tables + seeds)
+├── services/ai-router/ ONE job: pick the brain per turn, account for it
+├── services/voice-core/ ONE job: run the call loop (VAD/STT/TTS/agent/tools)
+├── services/nexus-bridge/ ONE job: knowledge + integrations + MCP tools
+├── services/gateway-dotnet/ ONE job: validated Twilio edge + WS bridge
+├── admin/ operator console (Next.js 15, port 3001)
+├── client-portal/ business-owner app (Next.js 15, port 3002)
+├── n8n/workflows/ automation JSONs (confirmations, daily brief)
+├── evals/ golden set + runner + voice simulator (the gate)
+└── deploy/ Caddyfile, VPS runbook, sizing, smoke test, backup
+Concern
+Lives in
+NEVER lives in
+Schema / migrations
+db/*.sql (idempotent, commented)
+ORM models scattered per service
+Provider wire protocols
+ai-router providers.py (one file)
+business logic; SDK imports anywhere else
+Audio decode + DSP
+voice-core media.py
+the gateway (it relays bytes only)
+Appointment maths
+tools_appointments.py (deterministic)
+the LLM's imagination
+Tenant scoping
+every query's WHERE tenant_id
+client-side hiding (UI is not security)
+Secrets
+.env / VPS env file
+code, git, logs, the database
+Audit trail
+hash-chained audit_log via tools
+scattered console.log calls
+ Separation of concerns — the rule each folder enforces
+4.2 Ports, hosts, and the two run modes
+Component
+Mode A (all Docker)
+Mode B (native dev)
+Port
+postgres / redis / ollama
+container (always)
+container (always)
+5432 / 6379 /
+11434
+ai-router
+http://ai-router:8080
+http://localhost:8080
+8080
+nexus-bridge
+http://nexus-bridge:8090
+http://localhost:8090
+8090
+voice-core
+container (recommended on
+Win11)
+native possible — see 12.4
+8091
+gateway (.NET)
+container behind Caddy
+dotnet run (testing only)
+8085
+admin / client portal
+containers
+next dev (hot reload)
+3001 / 3002
+caddy + ngrok
+caddy container; ngrok on host
+not used until Phase 5
+80 / 443
+ Every surface and its address on your PC
+
+
+--- PAGE 11 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+9
+SHIVAM ITCS
+Mode B exists for one reason: edit→reload in under a second while you learn. Mode A exists for another:
+everything — networking, DNS names, TLS — behaves exactly like the VPS, which is what you want from
+Phase 5 onward and for every demo. Native Python services talk to localhost; containers talk to each other by
+service name; and containers reaching NATIVE services use the magic host <b>host.docker.internal</b> 
+(Docker Desktop provides it on Windows — it is the bridge between the two layers). Chapter 5 gives the
+exact commands for each mode; never mix the two in one terminal session without checking which
+hostnames your environment variables carry.
+5. The Gradual Build — Phases 1 to 8,
+Checkpointed
+Each phase follows the same rhythm: GOAL → WHY THIS ORDER → STEPS (PowerShell you can paste)
+→ CHECKPOINT (what you must SEE) → COMMON ERRORS (pointers into Chapter 12). Commands
+assume Mode B unless stated; every command notes its mode.
+5.1 Phase 1 — The database (WHY first: everything reads it)
+GOAL: PostgreSQL running with pgvector, 16 tables created, 4 personas and 9 models seeded. WHY first:
+the router reads its registry from the database, voice-core reads personas, nexus writes chunks — a wrong
+schema poisons every later phase, so we prove it FIRST. WHERE: db/001–004.sql are plain, commented
+SQL — open 001 in VS Code and read the header comments while this boots.
+PowerShell — boot data layer + apply schema (both modes)
+docker compose up -d postgres redis ollama
+docker compose logs postgres --tail 5 # wait for 'database system is ready'
+# First boot auto-applies db/*.sql via the mount. For RE-runs, apply by hand:
+Get-Content db\001_schema.sql | docker compose exec -T postgres psql -U aurora -d aurora -v
+ON_ERROR_STOP=1
+Get-Content db\002_seed_personas.sql | docker compose exec -T postgres psql -U aurora -d aurora
+Get-Content db\003_seed_llm_registry.sql | docker compose exec -T postgres psql -U aurora -d
+aurora
+Get-Content db\004_phone_routes.sql | docker compose exec -T postgres psql -U aurora -d aurora
+# Pull the local brain (P2 pool) — ~3 GB, do it now while you read:
+docker compose exec ollama ollama pull qwen2.5:7b-instruct
+CHECKPOINT: open DBeaver → New Connection → PostgreSQL → host localhost, port 5432, user aurora,
+database aurora, password from your .env → expand Public → Tables. You must see: tenants, personas,
+persona_faqs, llm_registry, routing_rules, phone_routes, appointments, calls, call_turns, budget_ledger,
+router_events, semantic_cache, knowledge_docs, knowledge_chunks, audit_log, eval_cases, admin_users.
+SELECT * FROM personas → four rows (Aria, Counsel, Rex, Skye). SELECT alias, pool, priority FROM
+llm_registry ORDER BY pool, priority → nine rows in drag-order. WHAT you just learned: seeds are
+
+
+--- PAGE 12 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+10
+SHIVAM ITCS
+idempotent data, schema is code-reviewed SQL — and you can see the router's future brain in a table.
+COMMON ERRORS: port 5432 already used by an older PostgreSQL install (12.1); “role aurora does not
+exist” means the volume predates your .env password — docker compose down -v and up again (wipes local
+data only).
+5.2 Phase 2 — ai-router standalone (WHY second: no audio, pure
+decisions)
+GOAL: the router answers one OpenAI-shaped request and you can WATCH its decision in router_events.
+WHY second: it is the smallest service and the one every other service calls — understanding it first makes
+everything else legible. WHERE: services/ai-router/app/ — engine.py (the decision pipeline), providers.py
+(wire adapters), cache.py (two-tier cache), main.py (FastAPI surface). Read engine.py's header comment
+now; Chapter 9 glosses every class.
+PowerShell — run the router natively (Mode B)
+cd C:\dev\aurora-nexus\services\ai-router
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1 # if blocked: see 12.2 execution policy
+pip install -r requirements.txt
+# Mode B env: services native -> hosts are localhost (NOT compose names):
+$env:DATABASE_URL='postgres://aurora:<PGPASS>@localhost:5432/aurora'
+$env:REDIS_URL='redis://localhost:6379/0'
+$env:ROUTER_API_KEY='<same as .env>'
+$env:OPENAI_API_KEY='<your key>'
+$env:EMBEDDER_URL='http://localhost:8090/internal/embed' # nexus, Phase 3
+uvicorn app.main:app --reload --port 8080
+REST Client (router.http) — your first routed turn
+POST http://localhost:8080/v1/chat/completions
+x-api-key: <ROUTER_API_KEY>
+content-type: application/json
+{ "messages": [{"role":"user","content":"cancel my appointment tomorrow"}] }
+CHECKPOINT: the reply JSON has a "router" object — for this booking sentence the task class is booking
+and the alias should be <b>python.booking</b> (P3_automation won: zero tokens for slot maths). In
+DBeaver: SELECT * FROM router_events ORDER BY id DESC LIMIT 5 → a 'route' row whose detail
+carries the full candidate chain. WHAT you just learned: the decision pipeline is inspectable, not a black
+box — the chain array IS the failover order the admin UI will drag.
+EXPERIMENTS that teach the router in ten minutes. (1) Change the sentence to “how much is a cleaning?”
+→ task faq → chain starts at P2_local; with Ollama still pulling you will watch FAILOVER advance to
+gpt-4o-mini and a 'failover' event row appear. (2) Stop redis (docker compose stop redis) and see the breaker
+state vanish — then read 12.5. (3) Add X-router-persona: legal-intake header to an empathy sentence → the
+
+
+--- PAGE 13 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+11
+SHIVAM ITCS
+chain is P0_frontier ONLY (the seeded rule), proving rules beat defaults. This is the whole routing brain —
+you just exercised it.
+5.3 Phase 3 — nexus-bridge + your first RAG (WHY: grounding
+before voice)
+GOAL: ingest a real PDF (any clinic rate card, FAQ doc — even this handbook) and search it with scores.
+WHY before voice: the persona's search_knowledge tool must return grounded hits BEFORE you let it speak
+to callers. WHERE: services/nexus-bridge/app/ — ingest.py (chunks + embeddings), vectorstore.py (the
+pg/Qdrant abstraction + RRF), main.py (endpoints + reranker).
+PowerShell — run nexus natively (Mode B)
+cd C:\dev\aurora-nexus\services\nexus-bridge
+python -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+# torch CPU wheel on Win11 comes automatically with sentence-transformers.
+# Pre-download the shared embedder (~2.2 GB, one time):
+python -c "from sentence_transformers import SentenceTransformer;
+SentenceTransformer('BAAI/bge-m3')"
+$env:DATABASE_URL='postgres://aurora:<PGPASS>@localhost:5432/aurora'
+uvicorn app.main:app --reload --port 8090
+PowerShell — ingest + search (use ANY real PDF)
+# 1) ingest (multipart upload; tenant = the dental seed tenant):
+curl.exe -X POST http://localhost:8090/ingest `
+-F "file=@C:\dev\my-clinic-faq.pdf" -F "title=Clinic FAQ" `
+-F "tenant_id=11111111-1111-1111-1111-111111111111" `
+-F "persona_slug=dental-frontdesk"
+# 2) hybrid search with rerank:
+curl.exe -X POST http://localhost:8090/search -H "content-type: application/json" `
+-d "{\"tenant_id\":\"11111111-1111-1111-1111-111111111111\",\"persona_slug\":\"dental-frontdesk\"
+,\"query\":\"what are the timings?\",\"k\":3}"
+CHECKPOINT: ingest returns {"chunks": N} and search returns hits whose content quotes YOUR pdf, each
+with a score. In DBeaver: SELECT left(content,80), chunk_ix FROM knowledge_chunks ORDER BY id
+DESC LIMIT 10 — see the 800-char chunks. WHAT you learned: chunking is paragraph-boundary with
+overlap (ingest.py), dense+lexical fuse by RRF (vectorstore.py), and the reranker loads on first search (watch
+the first call take ~30 s, the next ~170 ms). COMMON ERRORS: first embed takes minutes downloading
+bge-m3 (normal); PDF with scanned images returns “no extractable text” — use a text PDF for learning
+(OCR is v1.1).
+
+
+--- PAGE 14 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+12
+SHIVAM ITCS
+5.4 Phase 4 — voice-core with NO phone (WHY: rehearse before you
+perform)
+GOAL: run the full voice loop against recorded callers via evals/voice_sim.py — VAD, whisper, agent, tools,
+Kokoro — and see a booking row appear. WHY no phone yet: Twilio adds signature auth, tunnels and real
+audio jitter; master the pipeline naked first. WHERE: voice-core runs in Docker on Win11 (recommended:
+whisper + Kokoro dependencies are prebaked in the image — see 12.4 for the native path).
+PowerShell — voice-core in Docker, pointed at NATIVE services (Mode B)
+cd C:\dev\aurora-nexus
+# The image needs to REACH your native router/nexus. host.docker.internal
+# is Docker Desktop's alias for your Windows host:
+docker compose build voice-core
+docker compose run -d --name vc-dev --rm `
+-e DATABASE_URL='postgres://aurora:<PGPASS>@host.docker.internal:5432/aurora' `
+-e ROUTER_URL='http://host.docker.internal:8080' `
+-e NEXUS_URL='http://host.docker.internal:8090' `
+-e ROUTER_API_KEY='<from .env>' -e OBS_BACKEND='langsmith' `
+-p 8091:8091 voice-core
+docker logs vc-dev --tail 5
+PowerShell — the phone-free rehearsal (needs a 16 kHz mono WAV)
+# Record yourself saying: "Hi, I need a teeth cleaning tomorrow at 4 pm"
+# (Windows Voice Recorder is fine; convert to 16k mono with ffmpeg:
+ffmpeg -i rec.m4a -ar 16000 -ac 1 caller.wav
+cd C:\dev\aurora-nexus\services\voice-core; .\.venv\Scripts\Activate.ps1 # for the eval only
+$env:DATABASE_URL='postgres://aurora:<PGPASS>@localhost:5432/aurora'
+python ../../evals/voice_sim.py C:\dev\caller.wav --persona dental-frontdesk
+CHECKPOINT: JSON per simulation with "turns" (Aria offering slots, then confirming), an outcome, the
+model alias used, and wall-clock seconds. DBeaver: SELECT starts_at, service, created_by FROM
+appointments → your rehearsal booking. WHAT you learned: the ENTIRE call loop runs without Twilio —
+the simulator feeds 20 ms frames exactly like Twilio would (voice_sim.py), so any future bug you chase is in
+the pipeline, not the phone. COMMON ERRORS: whisper download on first run (~460 MB); kokoro's first
+render needs espeak-ng (12.4); if the sim stalls, check the router terminal — every turn passes through it.
+5.5 Phase 5 — gateway, tunnel, and your FIRST REAL CALL
+GOAL: Twilio calls your PC; you hear Aria; a transcript lands in Postgres. WHY now: everything internal
+already works, so the only new variable is the phone edge. WHERE: services/gateway-dotnet (Program.cs —
+signature validation, DID→persona lookup, WS pump). Mode A from here: containers reach each other by
+name exactly like the VPS, so what you test is what you will deploy.
+
+
+--- PAGE 15 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+13
+SHIVAM ITCS
+PowerShell — full stack (Mode A) + tunnel + Twilio wiring
+cd C:\dev\aurora-nexus
+docker compose --profile core up -d --build # everything containerized
+docker compose ps # all 'running'
+# 1) expose Caddy to the internet (ngrok free):
+ngrok http 80 # note the https://xxxx.ngrok-free.app URL
+# 2) Twilio console -> your number -> Voice Configuration ->
+# 'A call comes in' = Webhook HTTP POST https://xxxx.ngrok-free.app/twilio/voice
+# 3) call the number from your mobile. Speak. Hang up.
+docker compose logs gateway --tail 20 # signature-validated webhook
+docker compose exec postgres psql -U aurora -c "SELECT call_sid, outcome, total_cost FROM calls
+ORDER BY started_at DESC LIMIT 3"
+CHECKPOINT: your phone hears the dental greeting and answers questions; calls has your row with an
+outcome; SELECT content FROM call_turns shows the transcript. WHAT you learned: the gateway
+validated Twilio's HMAC signature (fake calls die at the edge), phone_routes mapped the DID to Aria, and
+the media stream crossed .NET→Python as 20 ms frames with no buffering. COMMON ERRORS: ngrok
+URL changes every restart → update the Twilio webhook each time (or get a static domain on a paid
+ngrok/cloudflared plan); “not configured” greeting means phone_routes has no row for YOUR number —
+UPDATE the row in db/004 to your DID; audio robotic → 12.6.
+5.6 Phase 6 — the React surfaces (admin console + client portal)
+GOAL: run both Next.js apps natively with hot reload and change a persona LIVE. WHY React here: the
+operator (you) tunes the system through it, and the client sees their business through the portal — both
+consume the same voice-core/router endpoints, no new backend. WHERE: admin/ (port 3001: overview,
+personas, LLM registry, traces) and client-portal/ (port 3002: today, transcripts).
+PowerShell — both portals, Mode B (hot reload)
+cd C:\dev\aurora-nexus\admin
+npm install
+Copy-Item NUL .env.local; Add-Content .env.local 'NEXT_PUBLIC_VOICE_URL=http://localhost:8091'
+Add-Content .env.local 'NEXT_PUBLIC_ROUTER_URL=http://localhost:8080'
+Add-Content .env.local 'ADMIN_SERVICE_KEY=<ROUTER_API_KEY from .env>'
+npm run dev # http://localhost:3001
+cd ..\client-portal
+npm install
+Copy-Item NUL .env.local; Add-Content .env.local 'NEXT_PUBLIC_VOICE_URL=http://localhost:8091'
+Add-Content .env.local 'PORTAL_TOKEN_DEMO_VALUE=<PORTAL_TOKEN_DEMO from .env>'
+npm run dev # http://localhost:3002
+CHECKPOINT: admin → Personas → edit Aria's greeting → Save; call again within 60 s and HEAR the new
+greeting (PersonaStore's TTL reload). Admin → LLM Registry → drag deepseek above gpt-4o-mini → Save
++ Reload; the next FAQ turn's router badge shows deepseek. Client portal → Today shows your Phase-5 call
+count; Transcripts expands turns. WHAT you learned: the UI writes the same rows the services read — there
+is no separate “router config file” to drift. COMMON ERRORS: “bad router key” → .env.local
+
+
+--- PAGE 16 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+14
+SHIVAM ITCS
+ADMIN_SERVICE_KEY must equal the ROUTER_API_KEY you set in .env; portal 401 →
+PORTAL_TOKENS map in compose binds token→tenant (see 10.3).
+5.7 Phase 7 — automation + the observability switch
+GOAL: n8n runs the daily brief; traces switch from LangSmith to self-hosted Langfuse. WHY: automation
+proves the platform is more than a phone; the observability flip rehearses the production move. WHERE:
+n8n/workflows/*.json import into the n8n UI; the tracer switch is ONE env in voice-core (observability.py).
+PowerShell — n8n + Langfuse (ops + obs profiles)
+docker compose --profile ops up -d n8n # http://localhost:5678
+# In n8n: Import from File -> n8n/workflows/daily_brief.json -> activate.
+# It calls the ROUTER with task=summary -> local pool -> a $0 summary
+# of yesterday's calls/bookings from the database.
+docker compose --profile obs up -d # Langfuse stack (ClickHouse+MinIO)
+# http://localhost:3000 -> create account/project 'aurora-local' -> Settings -> API Keys
+# put keys into .env, then:
+$env:OBS_BACKEND='langfuse' # restart voice-core with this
+# Make one test call -> Traces page in Langfuse shows the whole call tree.
+CHECKPOINT: n8n executions list shows the brief workflow succeeding; Langfuse trace of your call shows
+greeting → turn → tool → reply spans with latency and cost. WHAT you learned: same code, two tracer
+backends — the switch that the VPS runbook formalizes.
+5.8 Phase 8 — the gates: evals, load, chaos
+PowerShell — all three gates
+# 1) Golden-set evals (local judge through the REAL path):
+cd C:\dev\aurora-nexus; .\services\ai-router\.venv\Scripts\Activate.ps1
+$env:DATABASE_URL='postgres://aurora:<PGPASS>@localhost:5432/aurora'
+$env:ROUTER_API_KEY='<from .env>'; $env:ROUTER_URL='http://localhost:8080'
+python evals\run_evals.py # exit 0 = gate open
+# 2) Load: 20 concurrent simulated callers (k6 in Docker, no install):
+docker run --rm -i grafana/k6 run - <evals\k6_turns.js
+# 3) Chaos: kill ollama MID-simulation and watch failover:
+docker compose stop ollama & python evals\voice_sim.py C:\dev\caller.wav
+docker compose start ollama
+CHECKPOINT: run_evals prints twelve PASS lines (thresholds 0.90/0.95 by case) and exits 0; k6 shows p95
+under your 2.5 s first-audio target with CPU headroom; the chaos sim produces a 'failover' router_event and
+STILL books. WHAT you learned: the deploy gate is not bureaucracy — it caught nothing today because you
+fixed things early; on the VPS it will save you at 2 am. If any gate is red, Chapter 12 first, then the blueprint's
+Chapter 12 for the design rationale.
+
+
+--- PAGE 17 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+15
+SHIVAM ITCS
+ Figure 3 — The nine-phase ladder: no phase advances on faith; each ends in a visible proof.
+6. Debugging in VS Code — breakpoints across
+four runtimes
+Print-statement debugging dies the day you need to inspect a live WebSocket session. VS Code debugs
+Python (debugpy), Node and .NET side by side; the compound config below launches the three native
+services and attaches, so a breakpoint in engine.py fires while voice-core waits on it. WHAT debugpy is: a
+VS Code adapter that attaches to a running Python process; WHY: your services already run under uvicorn
+--reload; WHERE: .vscode/launch.json in the repo root.
+
+
+--- PAGE 18 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+16
+SHIVAM ITCS
+.vscode/launch.json — compound debugging (condensed)
+{ "version": "0.2.0",
+"configurations": [
+{ "name": "ai-router", "type": "debugpy", "request": "launch",
+"module": "uvicorn", "args": ["app.main:app","--port","8080"],
+"cwd": "${workspaceFolder}/services/ai-router",
+"env": {"DATABASE_URL":"...","REDIS_URL":"...","ROUTER_API_KEY":"..."} },
+{ "name": "gateway (dotnet)", "type": "coreclr", "request": "launch",
+"program": "${workspaceFolder}/services/gateway-dotnet/bin/Debug/net8.0/AuroraGateway.dll",
+"env": {"TWILIO_AUTH_TOKEN":"...","DATABASE_URL":"Host=localhost;..."} },
+{ "name": "admin (next)", "type": "node", "request": "launch",
+"runtimeExecutable": "npm", "runtimeArgs": ["run","dev"],
+"cwd": "${workspaceFolder}/admin" }
+],
+"compounds": [{ "name": "Everything", "configurations": ["ai-router","gateway (dotnet)"] }]
+}
+Use it like this: set a breakpoint in engine.py build_chain and another in tools_appointments.book, run the
+compound, make one Phase-4 simulation call, and step through the whole decision — classify, rule, chain,
+gates — watching variables. This single exercise teaches the architecture better than any diagram, which is
+why it is a checkpoint and not a suggestion.
+7. The Two React Surfaces — admin vs client
+portal
+admin (port 3001)
+client-portal (port 3002)
+User
+you, the operator (SHIVAM ITCS)
+the business owner (your client)
+Pages
+overview, personas, LLM registry, traces,
+(knowledge, audit)
+Today (KPIs + appointments), transcripts
+Can change
+prompts, voices, model order, budgets, routing
+rules
+nothing (read-only by design)
+Auth
+session + argon2id users + TOTP
+(admin_users)
+per-tenant portal token (PORTAL_TOKENS
+map)
+Talks to
+router admin API + voice-core admin API
+voice-core /admin/portal/* ONLY
+Never sees
+(nothing — full access)
+other tenants, provider keys, system internals
+ What each surface owns (and must NEVER own)
+WHY two apps instead of one with roles: blast radius and trust. A client who pokes at the portal can only
+ever read their own rows because voice-core resolves the token to a tenant server-side (main.py
+_portal_tenant) — hiding links in the UI is not security, token→tenant resolution is. And an operator mistake
+in the admin (bad prompt, disabled model) cannot leak client data; the apps share zero state. The teaching
+extension exercise at the end of Chapter 10 walks you through adding the Knowledge page to admin — after
+
+
+--- PAGE 19 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+17
+SHIVAM ITCS
+you have shipped the built-in pages, you will find it is one more fetch + form.
+8. The Assembly Catalog — Every Repo and
+Model We Adopted
+The doctrine: never reinvent what a healthy open-source project already proves. “Healthy” means verified
+stars/downloads, permissive license, active maintenance as of 14 November 2026 — the same evidence habit
+used in the Reuse Playbook. Our own ~2,500 lines are the glue that is genuinely ours (routing decisions,
+persona contracts, booking maths, audit chains); everything else below is adopted. Column WHERE pins
+each adoption to the file that wires it.
+Project
+WHAT · WHY (verified numbers)
+WHERE · License
+faster-whisper (SYSTRAN)
+26,611★ · CTTranslate2 whisper: 4× faster on CPU · WHY:
+real-time STT without a GPU
+voice-core stt.py · MIT
+silero-vad (snakers4)
+10,657★ · 1 ms/chunk speech detector · WHY: barge-in +
+endpointing in one boolean
+voice-core media.py · MIT
+Kokoro-82M (hexgrad)
+12.7M downloads · 82M-param TTS, human-grade voices ·
+WHY: $0 local voices at ~250 ms first audio
+voice-core tts.py · Apache-2.0
+bge-m3 (BAAI)
+29.9M downloads · multilingual 1024-d embeddings · WHY:
+ONE embedder for RAG + router cache
+nexus ingest/cache · MIT
+bge-reranker-v2-m3
+(BAAI)
+14.7M downloads · cross-encoder · WHY: the precision stage
+that blocks hallucination
+nexus /search · Apache-2.0
+fastmcp
+28,365★ · Model Context Protocol server · WHY: one tool
+surface for agent + n8n + desktop
+nexus mcp_server.py ·
+Apache-2.0
+pgvector
+13.9k★ · vectors inside Postgres · WHY: one DB to back up,
+one auth path
+db schema · PostgreSQL
+Qdrant
+22k★ · dedicated vector engine · WHY: heavy-KB tenants,
+snapshots, payload filters
+vectorstore.py · Apache-2.0
+n8n
+workflow automation · WHY: confirmations/briefs without
+writing a scheduler service
+n8n/ · fair-code
+LangGraph / LangSmith
+agent orchestration + traces · WHY: the team's existing local
+stack
+voice-core agent.py · MIT
+Langfuse (self-hosted)
+open tracing UI · WHY: prod traces that never leave the VPS
+obs profile · MIT (v2 core)
+Caddy
+20 min TLS setup, zero-config WS passthrough · WHY: the
+20 ms audio cadence
+deploy/Caddyfile ·
+Apache-2.0
+Ollama
+local LLM serving, OpenAI-compatible API · WHY: the P2
+pool + privacy tier
+compose service · MIT
+
+
+--- PAGE 20 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+18
+SHIVAM ITCS
+Project
+WHAT · WHY (verified numbers)
+WHERE · License
+Next.js 15 + React 19
+admin/portal apps · WHY: one framework for both surfaces,
+App Router
+admin/, client-portal/ · MIT
+Twilio Media Streams
+the DID + realtime audio protocol · WHY: works worldwide,
+clean WS contract
+gateway + TwiML ·
+commercial
+ GitHub projects — WHAT / WHY / WHERE / license
+WHAT we deliberately did NOT adopt and WHY: LiteLLM (verified security record — see blueprint §6.1),
+pipecat-style voice frameworks (our loop is small enough to own, and owning it teaches you audio), heavy
+agent frameworks with hidden prompts (our persona contracts are visible in the database). Assembly is
+judgment, not hoarding — every candidate must beat the cost of a small piece of owned code.
+9. Class and Method Glossary — the code,
+explained
+Every class you will meet, grouped by service, with WHAT (responsibility) and WHY (the decision it
+encodes). Read this once, then use it as a map while breakpointing in Chapter 6. Full docstrings live in the
+code headers — this is the condensed map.
+Class / method
+WHAT it does
+WHY it exists
+RouteRequest
+one routing decision's inputs (messages, tenant,
+persona, task hint)
+explicit inputs = testable decisions
+Candidate
+one registered model + costs + health
+the registry row, in memory
+RouterEngine.classify
+lexical task class from the last 3 messages
+fast path; upgradeable to local LLM
+build_chain
+rule → pool order → priority-sorted candidates;
+budget gate
+the failover chain IS the admin
+drag-order
+breaker_open /
+breaker_record
+Redis rolling-window failure rate → OPEN 30 s
+stop hammering a dying provider
+complete / complete_stream
+call chain with failover; stream fails BEFORE first
+token
+never ship a half-open connection to
+voice
+_ledger
+upsert tokens/cost into budget_ledger
+spend truth for budgets + billing
+exact_key / semantic_lookup
+hash and cosine tiers of the response cache
+FAQ turns at ~40 ms, not 900 ms
+ ai-router — the decision brain
+
+
+--- PAGE 21 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+19
+SHIVAM ITCS
+Class / method
+WHAT
+WHY
+CallSession
+one inbound call: audio queue, VAD state, barge-in
+event
+per-call isolation; live call keeps its
+persona
+on_audio
+μ-law → PCM, barge-in trigger, feed queue
+20 ms cadence preserved end to end
+_collect_utterance
+accumulate until 650 ms silence → transcribe
+endpointing IS the conversational turn
+_say
+TTS per sentence, abort on barge-in
+perceived latency = first sentence only
+TurnEngine.think
+classify → automate-or-route → tools → persona
+reply
+LLM picks tools, never writes SQL
+TurnEngine._shorten
+cut reply to 2 sentences in CODE
+prompts drift; code does not
+AppointmentTools.check_ava
+ilability
+slots from persona config + busy set
+availability = arithmetic, zero
+hallucination
+AppointmentTools.book
+transactional insert with overlap re-check
+no double-books between concurrent
+calls
+_audit
+hash-chained audit_log row
+tamper-evident history the admin can
+verify
+PersonaStore.get
+cache w/ 60 s TTL, reload on miss
+admin edits go live without redeploy
+MuLawCodec / UproarVAD
+μ-law ↔ PCM, RMS-fallback speech gate
+Twilio's codec + a VAD that never
+crashes
+ voice-core — the call loop
+Class / method
+WHAT
+WHY
+VectorStore.backend_for
+tenant config decides pg or qdrant
+backend choice is DATA, not code
+VectorStore.search
+dense + BM25 → RRF top-k
+one contract, two engines
+split_chunks
+800-char paragraph chunks, 100 overlap
+chunk size = voice answer size
+ingest_document
+extract → chunk → embed → upsert, status tracked
+admin sees ready/failed, not a spinner
+graph_connector._token
+MSAL client-credentials w/ early refresh
+daemon auth, secrets only in env
+TwilioValidator.Valid
+HMAC-SHA1 of URL+params, constant-time
+compare
+fake webhooks die here
+MediaStreamProxy.Pump
+two copy loops, bidirectional frames
+relay bytes, never decode (SoC)
+ nexus-bridge + gateway — knowledge and edge
+
+
+--- PAGE 22 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+20
+SHIVAM ITCS
+10. Configurability — Change Everything
+Without Code
+You want to change…
+Do this
+Takes effect
+A persona's
+prompt/voice/escalation
+admin → Personas → Save
+next call ≤ 60 s; live call
+untouched
+Model order / disable a provider
+admin → LLM Registry → drag → Save+Reload
+immediate (router hot-reloads)
+Which pools handle which task
+routing_rules rows (SQL or future UI)
+next decision
+A client's daily spend cap
+tenants.daily_budget
+next budget check (per turn)
+STT/TTS quality tier
+persona config or STT/TTS_PROVIDER env
+next call / restart
+Knowledge
+admin ingest or POST /ingest
+next search
+A new business
+INSERT tenant + persona + phone_routes row
+immediately routable
+Automations
+n8n editor
+on activate
+ The knobs, and where each one lives
+10.3 The token→tenant map (portal auth)
+The client portal authenticates with a per-tenant token resolved in voice-core from the PORTAL_TOKENS
+env JSON ({token: tenant_id}); compose builds it from .env (PORTAL_TOKEN_DEMO → the dental seed
+tenant). To onboard client #2: add a tenant row, add a token entry, give them the token. WHY so simple: the
+admin keeps one secret registry, and the portal's read endpoints scope EVERY query by the resolved
+tenant — the security boundary is server-side resolution, never the UI.
+11. Code Standards and Git Hygiene (learn the
+habits now)
+  <b>Header comments explain WHY</b>: every module opens with what problem it solves and its one
+load-bearing decision — keep that bar when you edit.
+ <b>One file, one concern</b>: provider protocols never leak past providers.py; SQL maths never leaks
+past tools_appointments.py. If a change needs to cross a boundary, add an endpoint or a method, do not
+import across.
+ <b>Commit small, commit named</b>: feat/router-budget-gate beats misc-fixes. Branch per learning
+task (git switch -c learn/phase2-cache).
+ <b>Secrets never enter git</b>: .env is committed only as .env.example with blanks; if you ever paste a
+key into a commit, rotate it — revoking is cheap, assuming is not.
+
+
+--- PAGE 23 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+21
+SHIVAM ITCS
+ <b>Ruff + ESLint before commit</b>: the repos are lint-clean; keep them so diffs stay readable.
+ <b>Every new feature starts with an eval case</b>: add a golden-set row BEFORE the feature — the
+gate then proves your feature, not just your optimism.
+12. Troubleshooting Encyclopedia
+(Win11-specific)
+Symptom
+Cause
+Fix
+Docker Desktop stuck “starting”
+WSL2 missing/old
+wsl --install (admin PS), reboot, wsl --update
+port 5432 already in use
+old local PostgreSQL service
+Stop-Service postgresql-x64-* or change
+compose port
+.ps1 activation blocked
+PowerShell execution policy
+Set-ExecutionPolicy -Scope CurrentUser
+RemoteSigned
+CRLF churn on every file
+Git autocrlf rewriting
+git config core.autocrlf input (repo setting)
+uvicorn: module app not found
+wrong cwd
+run INSIDE services/<name> so app/ package
+resolves
+router: connection refused :5432
+Mode B env still has compose
+hostnames
+hosts must be localhost natively, container
+names in compose
+first embed takes minutes
+bge-m3 downloading (~2.2 GB)
+one-time; warm it as 5.3 shows
+kokoro render error: espeak
+phonemizer needs espeak-ng
+winget install eSpeak-NG.eSpeak-NG; or run
+voice-core in Docker (recommended)
+audio robotic / stutter
+WS bridge buffering or CPU
+saturation
+close Chrome tabs; check whisper threads
+(OMP_NUM_THREADS=4); see 12.6
+Twilio: “not configured yet”
+phone_routes has no row for your
+DID
+UPDATE the seeded row to your number
+ngrok URL changed
+free tier rotates URLs
+update Twilio webhook after each ngrok start;
+or cloudflared named tunnel
+Twilio signature 403
+URL rewritten before HMAC check
+use the exact ngrok https URL in Twilio
+console; Caddy passes Host through
+n8n workflow fails auth
+router key not in n8n env
+N8N env: pass ROUTER_API_KEY; use
+$env.ROUTER_API_KEY in nodes
+Langfuse empty
+OBS_BACKEND still langsmith
+set langfuse, restart voice-core, check keys
+evals: judge returns 0.0
+judge model reply not numeric
+task=extract routes to local model; ensure
+ollama pulled
+k6 in Docker cannot reach
+localhost
+container networking
+use host.docker.internal inside the k6 script's
+target URL
+
+
+--- PAGE 24 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+22
+SHIVAM ITCS
+ The failures you WILL hit, with fixes
+13. Graduation — From Your PC to the VPS
+When Phase 8's three gates are green for two consecutive days, you are ready for
+deploy/VPS_RUNBOOK.md (8 vCPU/16GB target; deploy/SIZING.md budgets the memory). Nothing
+needs rewriting — Mode A on your PC IS the VPS, minus TLS domains and real keys. The runbook's step 0
+is the same evals gate you just ran, which is the point: the habits you learned locally are the production
+discipline. Extend next with the Azure AD afternoon (Chapter 5's optional connector), the Knowledge page
+exercise, and then the second client — each onboarding now costs days, not weeks, because every knob is
+data.
+Appendix A. Command Cheat Sheet
+The ten commands you will type most
+docker compose up -d postgres redis ollama # data layer
+Get-Content db\001_schema.sql | docker compose exec -T postgres psql -U aurora -d aurora
+uvicorn app.main:app --reload --port 8080 # router (from services/ai-router)
+uvicorn app.main:app --reload --port 8090 # nexus (from services/nexus-bridge)
+docker compose run -d --name vc-dev --rm -p 8091:8091 voice-core
+npm run dev # admin / client-portal
+ngrok http 80 # tunnel for Twilio
+python evals\voice_sim.py C:\dev\caller.wav --persona dental-frontdesk
+python evals\run_evals.py # THE gate
+docker compose logs -f voice-core gateway # follow the fun
+Appendix B. Environment Variables by
+Consumer
+
+
+--- PAGE 25 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+23
+SHIVAM ITCS
+Consumer
+Variables
+Mode B note
+ai-router
+DATABASE_URL, REDIS_URL,
+ROUTER_API_KEY, EMBEDDER_URL, provider
+keys
+hosts = localhost
+voice-core
++ ROUTER_URL, NEXUS_URL, OBS_BACKEND,
+LANG(SMITH|FUSE)_*, STT/TTS_PROVIDER,
+PORTAL_TOKENS
+or run in Docker w/
+host.docker.internal
+gateway
+DATABASE_URL (Npgsql form),
+TWILIO_AUTH_TOKEN, VOICE_CORE_URL,
+GATEWAY_INTERNAL_TOKEN
+dotnet run for quick tests only
+nexus-bridge
+DATABASE_URL, AZURE_*, DATAVERSE_URL,
+MCP_TOKEN
+Azure optional locally
+admin/portal
+NEXT_PUBLIC_*, ADMIN_SERVICE_KEY,
+PORTAL_TOKEN
+.env.local per app
+stack
+DOMAIN, POSTGRES_PASSWORD, LANGFUSE_*,
+MINIO_PASSWORD, N8N_*,
+PORTAL_TOKEN_DEMO
+compose interpolates from .env
+ Who reads what (full list in .env.example)
+Final teaching note: every variable above traces to a line of code that reads it — grep is your verification tool
+(e.g., ripgrep ROUTER_API_KEY in VS Code shows exactly which services require it). Understanding
+config flow is understanding the system; when Phase 2's checkpoint felt like magic, this appendix is where
+the magic was hiding.
+14. Twilio From Zero (read this BEFORE Phase
+5)
+WHAT Twilio is: a telephony API company — it owns real phone numbers (“DIDs”) in the public telephone
+network and connects calls to your software over HTTPS and WebSockets. WHY the industry uses it: the
+phone network (PSTN) is a 140-year-old system no developer wants to touch directly; Twilio is the clean
+programmable edge of it. WHERE: exactly three touchpoints in this project — the webhook (Twilio POSTs
+when someone calls), the TwiML reply (our XML answer that says “connect the audio to this WebSocket”),
+and Media Streams (the 20 ms audio frames that then flow).
+
+
+--- PAGE 26 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+24
+SHIVAM ITCS
+Fact
+What it means for you
+Trial numbers can call VERIFIED
+numbers only
+add and verify your mobile in the Twilio console first; the trial banner speaks before
+every call
+TwiML is just XML
+our gateway answers POST /twilio/voice with <Response><Connect><Stream
+url=.../> — open Program.cs Twiml.AnswerWithStream and read it; it is 6 lines
+Signature header is security
+every webhook carries X-Twilio-Signature (HMAC-SHA1 of URL+params with your
+auth token); TwilioValidator.Valid proves Twilio sent it
+The console IS the config
+webhook URL lives in Console → your number → Voice Configuration; change it
+whenever ngrok restarts (free tier rotates URLs)
+ The four Twilio facts that prevent 90% of beginner confusion
+The trial account is fully sufficient for this handbook: one number, calls to verified numbers, recording and
+transcripts all work. Budget note: after upgrading (~$1.15/month for a US number + per-minute rates), India
+DIDs are available with local address verification — the seed route uses a +91 example number, so plan the
+DID choice with your client before go-live.
+15. Reading docker-compose.yml Like an
+Author
+The compose file is the platform's wiring diagram — learn to read it and every deployment question answers
+itself. Four constructs carry the whole design: <b>services</b> (each block = one container from either a
+Dockerfile build or a published image), <b>environment</b> (what secrets each container receives, all
+interpolated from .env), <b>profiles</b> (core/obs/ops groups so your PC only runs what the task needs),
+and <b>volumes</b> (the four named disks — pgdata, ollama, hf_cache, qdrant — that survive restarts).
+Anatomy of one service block (compose, annotated)
+ai-router:
+build: ./services/ai-router # build the image from this Dockerfile
+environment: &svcenv # YAML anchor: voice-core REUSES this block
+DATABASE_URL: postgres://aurora:${POSTGRES_PASSWORD}@postgres:5432/aurora
+# service name 'postgres' = container DNS (Mode A)
+depends_on:
+postgres: { condition: service_healthy } # healthcheck-ordered startup
+restart: unless-stopped # crash = auto-recover (prod behavior)
+Three reading habits. When a service cannot reach another, check the HOSTNAME inside
+DATABASE_URL-style variables first (container names inside compose, localhost for native runs,
+host.docker.internal for the bridge) — this one skill resolves most Mode B failures. When a container
+crashes on boot, docker compose logs &lt;name&gt; is the first word of the story. When volumes confuse
+you, remember: docker compose down KEEPS volumes, down -v deletes them — the reason the runbook
+says down -v with respect.
+
+
+--- PAGE 27 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+25
+SHIVAM ITCS
+16. Two Recipes You Will Need Soon
+16.1 Add a fifth persona end-to-end (an afternoon)
+  INSERT a tenants row + a personas row: write the 7-part prompt (identity, scope, tools, guardrails,
+escalation, voice rules, grounding), pick a Kokoro voice, set business_hours and config (slots, capacity).
+ Add 5–10 persona_faqs rows from the client's real materials; run nexus /ingest on their documents
+(persona_slug scoping is already wired).
+ Add the phone_routes row (their DID or an IVR digit on the shared number).
+ Write 10–12 eval_cases rows including 2 adversarial ones at threshold 0.95; run python
+evals/run_evals.py until green.
+ Test-call from the admin Personas page, then the runbook go-live checklist for the new tenant. NO
+service code changed — that is the design holding.
+16.2 Add a new model provider to the router (one branch)
+providers.py — the entire recipe (Groq example)
+# 1) _key_for: add "groq": os.environ["GROQ_API_KEY"],
+# 2) _wire: Groq speaks the OpenAI protocol, so it needs NO new branch —
+# just register the row in llm_registry:
+INSERT INTO llm_registry (alias, provider, model_id, base_url, pool, priority,
+cost_in_per_m, cost_out_per_m) VALUES
+('llama370-groq','groq','llama-3.3-70b-versatile',
+'https://api.groq.com/openai/v1','P1_mid',15,0.059,0.079);
+# 3) compose: pass GROQ_API_KEY into the router environment.
+# WHY it is this small: providers.py speaks raw HTTP; OpenAI-protocol
+# providers (Groq, Together, Fireworks, DeepSeek...) share one code path.
+WHAT to verify after adding: /v1/admin/reload, then a turn with x-router-task: faq — the router_events
+chain should now include the new alias exactly where its priority placed it; kill it and watch the breaker skip
+it. That is the full provider-integration test.
+17. Reading Logs and Traces Like a
+Professional
+The log commands that answer 90% of questions
+docker compose logs -f ai-router voice-core # live follow, two services
+docker compose logs --since 15m gateway # recent only
+docker compose logs voice-core | Select-String 'call ' # PowerShell grep
+docker compose exec postgres psql -U aurora -d aurora -c "SELECT alias, event, detail FROM
+router_events ORDER BY id DESC LIMIT 10"
+
+
+--- PAGE 28 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+26
+SHIVAM ITCS
+Reading order when a call misbehaves (memorize this ladder): (1) voice-core logs — did audio frames flow
+and did the session finish? (2) router_events — which brain answered, did failover fire, was the budget gate
+hit? (3) LangSmith/Langfuse trace of the call_sid — the turn-by-turn tree with inputs/outputs/latency. (4)
+call_turns — what the caller actually experienced. (5) audit_log — what changed as a result. Each layer
+narrows the search space; jumping straight to layer 4 without the others is how beginners stare at symptoms.
+17.1 Self-test — answer before calling yourself ready
+  Why does a booking turn cost zero tokens in the default config, and which pool would pay tokens for the
+SAME turn at a law firm?
+ A caller says “do you take insurance?” twice in one day. Trace both turns through the two cache tiers and
+name the latency difference.
+ Ollama is down. Which row in which table tells you, and what does the caller experience instead of dead
+air?
+ The admin drags claude-sonnet above gpt-4.1 in P0. Which file reads that change, and what makes it take
+effect without a restart?
+ Why is the gateway forbidden from decoding audio, and what breaks first if someone adds decoding
+there anyway?
+ Where exactly does tenant isolation happen for the client portal, and why is hiding links in the UI
+insufficient?
+ What makes the audit chain tamper-EVIDENT (not tamper-PROOF), and which admin page exploits
+that?
+Appendix C. Your 30-Day Learning Path After
+This Handbook
+
+
+--- PAGE 29 ---
+Aurora Desk + Nexus Bridge — Win11 Local Development Handbook
+27
+SHIVAM ITCS
+Days
+Focus
+Concrete output
+1–5
+Re-run every phase from MEMORY (no handbook
+open); document each stumble
+your own phase-notes.md in a fork
+6–10
+Deep-read the eight core files end-to-end with the
+glossary open
+annotations PR: improve one weak docstring per file
+11–15
+Extend: fifth persona (16.1) + one new provider
+(16.2) + eval cases first
+green gate with 20+ cases incl. your new persona
+16–20
+Admin shadcn/ui pass + the Knowledge page exercise
+(upload, list, search UI)
+admin with two new polished pages
+21–25
+Observability mastery: write one Langfuse dashboard
+query set; instrument one NEW span (e.g., rerank
+latency)
+trace screenshots you can defend in an interview
+26–30
+Ship it: VPS runbook end-to-end incl. backup restore
+drill; onboard one real test client
+a live number + your first external caller
+ One month from handbook to confident AI platform developer
+WHAT to read beyond this project: the Whisper and bge-m3 papers (30 minutes each, the ideas repeat
+everywhere), the pgvector README (the best short vector-DB explainer in OSS), Twilio's Media Streams
+guide, and the MCP specification (it is short and it is becoming an industry standard). WHY these: they are
+the four load-bearing ideas — speech, meaning, telephony, tool surfaces — and every future AI platform
+you build will reuse at least three of them.
+
+

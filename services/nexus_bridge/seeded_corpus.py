@@ -141,8 +141,8 @@ TENANT1_DOCS: list[SourceDoc] = [
         id="case-2", tenant_id="tenant-1", title="Case SR-2025-0148: Licensing question", type="dataverse",
         url="https://contoso.crm.dynamics.com/cases/case-2",
         text=(
-            "Case SR-2025-0148: licensing question regarding seat-based pricing, resolved Nov 8 with "
-            "standard answer from the licensing FAQ. No escalation needed."
+            "Case SR-2025-0148: licensing question regarding seat-based pricing and O365 adoption issues, "
+            "resolved Nov 8 with standard answer from the licensing FAQ. No escalation needed."
         ),
         acl=("support", "dept-support"), scope="support",
         extra={"table": "incident", "priority": "Low", "status": "Resolved"},
@@ -184,6 +184,7 @@ TENANT2_DOCS: list[SourceDoc] = [
 
 GOLDEN_QUERIES: list[dict] = [
     {"query": "where is the q3 forecast doc", "expected": {"d1"}},
+    {"query": "q3 revenue forecast", "expected": {"d1"}},
     {"query": "what is the revenue forecast for q3", "expected": {"d1"}},
     {"query": "onboarding playbook new hire steps", "expected": {"d2"}},
     {"query": "deal sizes for apex manufacturing", "expected": {"d3", "opp-1"}},
@@ -193,6 +194,8 @@ GOLDEN_QUERIES: list[dict] = [
     {"query": "annual report revenue employees", "expected": {"d7"}},
     {"query": "northwind retail opportunity stage", "expected": {"opp-2", "d3"}},
     {"query": "brightline logistics lead status", "expected": {"lead-1", "d3"}},
+    {"query": "o365 adoption issues", "expected": {"case-2"}},
+    {"query": "open deal sizes", "expected": {"d3", "opp-1"}},
 ]
 
 ALL_DOCS: dict[str, SourceDoc] = {d.id: d for d in [*TENANT1_DOCS, *TENANT2_DOCS]}
@@ -207,6 +210,7 @@ def gold_docs_for(query: str, tenant_id: str = "tenant-1") -> set[str]:
     """Expected hit ids for a golden query (tenant-scoped, PRD §10.1)."""
     norm = " ".join(query.lower().split())
     for g in GOLDEN_QUERIES:
-        if g["query"] in norm or norm in g["query"]:
+        g_norm = " ".join(g["query"].lower().split())
+        if g_norm in norm or norm in g_norm:
             return {x for x in g["expected"] if ALL_DOCS[x].tenant_id == tenant_id}
     return set()

@@ -1,0 +1,21 @@
+# =============================================================================
+# NexusBridge V3 — .NET 8 Ingress Gateway Dockerfile
+# Owner: Vijay Paliwal / SHIVAM ITCS
+# Edge Band: Twilio HMAC-SHA1 validation, Media Stream WebSocket pump, Graph webhooks
+# =============================================================================
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /source
+
+COPY apps/gateway-dotnet/ ./apps/gateway-dotnet/
+RUN dotnet restore apps/gateway-dotnet/NexusGateway.csproj
+RUN dotnet publish apps/gateway-dotnet/NexusGateway.csproj -c Release -o /app/publish /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+EXPOSE 8085
+ENV ASPNETCORE_URLS=http://+:8085
+
+USER app
+COPY --from=build /app/publish .
+ENTRYPOINT ["dotnet", "NexusGateway.dll"]

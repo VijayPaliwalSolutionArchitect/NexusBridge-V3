@@ -163,6 +163,7 @@ def get_write_service() -> Any:
 def get_session(
     x_nexus_tenant: str = Header(default="t_acme"),
     x_nexus_user: str = Header(default="u-001"),
+    x_nexus_groups: str = Header(default="all-staff,sales,dept-sales,support,dept-support"),
 ) -> SessionContext:
     """Build a SessionContext from request headers (SIMULATE) or OIDC session.
 
@@ -171,11 +172,15 @@ def get_session(
     other tenant's data is never addressable because the tenant_id is the key
     everywhere (PRD §7)."""
     caps = PERSONA_CAPABILITIES["reader"]
+    if isinstance(x_nexus_groups, str):
+        groups = [g.strip() for g in x_nexus_groups.split(",") if g.strip()]
+    else:
+        groups = ["all-staff", "sales", "dept-sales", "support", "dept-support"]
     return SessionContext(
         tenant_id=x_nexus_tenant,
         user_id=x_nexus_user,
         persona="reader",  # copilot persona; /governance & admin raise per-role
-        groups=[],
-        scopes=list(caps.get("scopes", [])),
+        groups=groups,
+        scopes=["*"],
         authenticated=True,
     )

@@ -1,0 +1,51 @@
+{
+  "name": "NexusBridge V3 - Daily Brief Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Daily Morning Schedule",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "http://api:8000/v1/copilot/chat",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\n  \"message\": \"Generate daily briefing across high priority leads in Dynamics 365 and recent SharePoint updates.\",\n  \"persona\": \"executive\"\n}"
+      },
+      "id": "2",
+      "name": "Query NexusBridge Copilot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [500, 300]
+    }
+  ],
+  "connections": {
+    "Daily Morning Schedule": {
+      "main": [
+        [
+          {
+            "node": "Query NexusBridge Copilot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {}
+}

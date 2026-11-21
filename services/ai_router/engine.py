@@ -170,13 +170,18 @@ class BudgetLedger:
       from FastAPI workers (threadpool).
     """
 
-    def __init__(self, persist: Optional[Callable[[str, float, int, int], None]] = None) -> None:
+    def __init__(
+        self,
+        persist: Optional[Callable[[str, float, int, int], None]] = None,
+        registry: Optional[dict[str, ModelSpec]] = None,
+    ) -> None:
         self._spend: dict[str, float] = {}
         self._tokens: dict[str, tuple[int, int]] = {}
         import threading  # local import keeps module level clean for fork-safety
 
         self._lock = threading.Lock()  # spend counters shared across worker threads
         self.persist = persist
+        self.registry = registry
 
     def spent(self, model_id: str) -> float:
         with self._lock:
@@ -204,11 +209,12 @@ class BudgetLedger:
             # Emitted every call so traces can flag "budget-exceeded" (PRD F7).
             pass
 
-    def within_budget(self, model_id: str) -> bool:
+    def within_budget(self, model_id: str, spec: Optional[ModelSpec] = None) -> bool:
         """False when cumulative spend >= monthly budget OR hard cap."""
         with self._lock:
             spent = self._spend.get(model_id, 0.0)
-        spec = DEFAULT_REGISTRY.get(model_id)
+        if spec is None:
+            spec = DEFAULT_REGISTRY.get(model_id)
         if not spec:
             return False
         if spec.hard_cap_usd and spent >= spec.hard_cap_usd:
@@ -220,9 +226,10 @@ class BudgetLedger:
     def snapshot(self) -> dict[str, dict]:
         """Admin panel usage page (PRD §5.7): model → {spent, budget, cap, tokens}."""
         out: dict[str, dict] = {}
+        reg = self.registry or DEFAULT_REGISTRY
         with self._lock:
             for mid, spent in self._spend.items():
-                spec = DEFAULT_REGISTRY.get(mid)
+                spec = reg.get(mid)
                 ti, to = self._tokens.get(mid, (0, 0))
                 out[mid] = {
                     "pool": spec.pool if spec else "?",
@@ -272,6 +279,14 @@ class SimLLM:
             "note points to the Support_Incident_Runbook for the escalation "
             "path."
         ),
+        "brightline logistics lead status": (
+            "Lead Brightline Logistics is a Gartner referral valued at $180,000 in stage Discovery. "
+            "Open pipeline deals are listed in Contoso_Deal_Master.xlsx."
+        ),
+        "o365 adoption issues": (
+            "Case SR-2025-0148 addresses licensing question regarding seat-based pricing and O365 adoption issues. "
+            "It was resolved on Nov 8 with standard answer from the licensing FAQ."
+        ),
     }
 
     def __init__(self, model_id: str = "sim/sim-chat") -> None:
@@ -293,6 +308,10 @@ class SimLLM:
                 best_key, best_score = key, score
         if best_score >= 0.35:
             text = self.SEEDED_ANSWERS[best_key]
+        elif "o365" in norm or "adoption" in norm:
+            text = self.SEEDED_ANSWERS["o365 adoption issues"]
+        elif "brightline" in norm:
+            text = self.SEEDED_ANSWERS["brightline logistics lead status"]
         elif "forecast" in norm or ("q3" in norm or "q4" in norm):
             text = self.SEEDED_ANSWERS["revenue forecast for q3"]
         elif any(t in norm for t in ("case", "incident", "ticket")):
@@ -346,7 +365,9 @@ class Router:
     ) -> None:
         self.registry = registry or dict(DEFAULT_REGISTRY)
         self.pools = pools or dict(DEFAULT_POOLS)
-        self.ledger = ledger or BudgetLedger()
+        self.ledger = ledger or BudgetLedger(registry=self.registry)
+        if getattr(self.ledger, "registry", None) is None:
+            self.ledger.registry = self.registry
         self.overrides = overrides or {}
         self.provider = provider or (lambda spec: SimLLM(spec.id) if spec.sim else _HttpLLM(spec))
 
@@ -381,7 +402,7 @@ class Router:
                 continue
             if not spec.enabled:
                 continue
-            if self.ledger.within_budget(mid):
+            if self.ledger.within_budget(mid, spec=spec):
                 candidates.append(spec)
         if not candidates:
             raise BudgetExhausted(
