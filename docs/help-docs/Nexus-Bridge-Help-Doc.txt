@@ -1,0 +1,83 @@
+================================================================================
+NexusBridge V3 — Comprehensive Operational Runbook & Architecture Status
+Owner: Vijay Paliwal / SHIVAM ITCS
+Platform: NexusBridge V3 Enterprise Dual-Runtime Platform
+Location: C:\Vijay-Projects\NexusBridge-V3
+Repository: https://github.com/VijayPaliwalSolutionArchitect/NexusBridge-V2.git
+================================================================================
+
+## 1. EXECUTIVE STATUS OVERVIEW
+
+NexusBridge V3 is in a fully verified, running state across all 5 architectural bands:
+- Band 1: .NET 8 Ingress Gateway (apps/gateway-dotnet, Port 8085)
+- Band 2: Voice & Telephony Runtime (Port 8091)
+- Band 3: Intelligence & Integrations (services/nexus-bridge :8090, services/api :8000)
+- Band 4: Data & Persistence (PostgreSQL 16 pgvector, Qdrant, Redis)
+- Band 5: Client Workspace & Admin (Next.js 15, Port 3000)
+
+All 29 unit and integration tests PASS 100% in ~1.5 seconds.
+Working tree is completely clean and synchronized with origin/main.
+
+## 2. VERIFICATION SUITE MATRIX (29/29 TESTS GREEN)
+
+1. test_healthz_and_readyz_never_500                        [PASS]
+2. test_copilot_chat_returns_sources_cost_trace             [PASS]
+3. test_documents_scoped_and_flagged                        [PASS]
+4. test_saved_query_crud_roundtrip                          [PASS]
+5. test_approvals_inbox_flow                                [PASS]
+6. test_admin_endpoints_deny_default_persona                [PASS]
+7. test_fallback_when_preferred_model_over_budget           [PASS]
+8. test_hard_cap_exhausts_pool_gracefully                   [PASS]
+9. test_admin_override_is_sanctioned_breach                 [PASS]
+10. test_every_answer_carries_cost_and_traceable_spend       [PASS]
+11. test_set_budget_structural_replace                      [PASS]
+12. test_default_router_sim_mode_never_touches_network      [PASS]
+13. test_every_claim_is_grounded[q3 revenue forecast]       [PASS]
+14. test_every_claim_is_grounded[brightline logistics]      [PASS]
+15. test_every_claim_is_grounded[o365 adoption issues]      [PASS]
+16. test_grounding_helper_contract                          [PASS]
+17. test_golden_query_recall[q3 revenue forecast]           [PASS]
+18. test_golden_query_recall[brightline logistics]          [PASS]
+19. test_golden_query_recall[o365 adoption issues]          [PASS]
+20. test_sim_router_is_grounded_and_priced                  [PASS]
+21. test_cross_source_synthesis                             [PASS]
+22. test_same_query_two_tenants_disjoint_sources            [PASS]
+23. test_tenant1_cannot_address_tenant2_corpus              [PASS]
+24. test_tenant2_cannot_address_tenant1_corpus              [PASS]
+25. test_vector_leg_namespacing_belt_and_braces             [PASS]
+26. test_no_mutation_before_approval                        [PASS]
+27. test_deny_is_zero_mutation                              [PASS]
+28. test_approve_then_execute_mutates_once                  [PASS]
+29. test_reader_persona_cannot_trigger_write                [PASS]
+
+## 3. PORTS MATRIX & PROTOCOLS
+
+- 8085 / HTTP & WS  : apps/gateway-dotnet (.NET 8 Minimal API Edge Gateway)
+- 8090 / HTTP REST  : services/nexus-bridge (FastAPI Hybrid RAG & FastMCP)
+- 8000 / HTTP & SSE : services/api (FastAPI Core, 5-Pool Router, Approvals)
+- 3000 / HTTP       : apps/web (Next.js 15 App Router Copilot & Admin Workspace)
+- 5432 / PostgreSQL : PostgreSQL 16 + pgvector
+- 6333 / HTTP & gRPC: Qdrant v1.12.4
+- 6379 / RESP       : Redis 7.4 Alpine
+- 5678 / HTTP       : n8n Workflow Automation Engine
+
+## 4. DOCUMENTATION INDEX
+
+All documentation is located under C:\Vijay-Projects\NexusBridge-V3\docs:
+- docs/README.md                                      : Complete documentation index
+- docs/ARCHITECTURE.md                                : 5-band high-level architecture
+- docs/architecture/ARCHITECTURE.md                   : Component-wise subsystem architecture
+- docs/architecture/WRITE-GOVERNANCE.md               : Human-in-the-loop write governance
+- docs/FLOWCHARTS.md                                  : Full-system Mermaid flowcharts
+- docs/API.md                                         : Complete API & integration contracts
+- docs/TESTING.md                                     : Testing philosophy & DirectClient harness
+- docs/EDGE-CASES.md                                  : 29-test matrix & resilience edge cases
+- docs/rag/RAGFLOW-INFORMED-BUILD.md                  : Hybrid RAG & RRF k=60 mechanics
+- docs/ONBOARDING-5DAY.md                             : 5-day engineer onboarding guide
+- docs/QUESTIONARY.md                                 : 35-question comprehensive Q&A
+- docs/deployment/WINDOWS-11-SETUP.md                 : Windows 11 developer setup guide
+- docs/deployment/VPS-DEPLOYMENT.md                   : Production VPS & Caddy deployment
+- docs/runbooks/OPERATIONS.md                         : Daily operational runbook
+- docs/runbooks/TROUBLESHOOTING.md                    : Issue catalogue & root-cause fixes
+- docs/help-docs/nexusbridge_v3_complete_system_architecture.md : Complete architecture guide
+================================================================================
