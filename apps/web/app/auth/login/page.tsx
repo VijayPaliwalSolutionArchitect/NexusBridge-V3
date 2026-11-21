@@ -20,7 +20,7 @@ import { Spinner } from "@/components/ui/spinner";
 
 type Mode = "loading" | "ready" | "redirecting" | "error";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next") || "/copilot";
@@ -74,46 +74,57 @@ export default function LoginPage() {
 
   if (mode === "loading" || mode === "redirecting") {
     return (
-      <AuthShell>
-        <div className="flex flex-col items-center gap-3 py-10 text-fg-muted">
-          <Spinner size={22} />
-          <p className="text-sm">
-            {mode === "redirecting" ? "Completing sign-in…" : "Checking sign-in options…"}
-          </p>
-        </div>
-      </AuthShell>
+      <div className="flex flex-col items-center gap-3 py-10 text-fg-muted">
+        <Spinner size={22} />
+        <p className="text-sm">
+          {mode === "redirecting" ? "Completing sign-in…" : "Checking sign-in options…"}
+        </p>
+      </div>
     );
   }
 
   return (
+    <Card className="w-full max-w-sm">
+      <CardHeader>
+        <CardTitle>Sign in to NexusBridge</CardTitle>
+        <CardDescription>
+          Demo runs in simulate mode — sign in as the tenant admin without any
+          credentials. Production connects to Microsoft Entra ID (SSO).
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1 text-xs text-fg-muted">
+          Work or school email
+          <Input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@shivam.local"
+          />
+        </label>
+        {error && <p className="text-xs text-danger">{error}</p>}
+        <Button onClick={handleDemoLogin} className="w-full">
+          Continue with single sign-on
+        </Button>
+        <p className="text-center text-[11px] text-fg-muted">
+          SSO via Microsoft Entra ID · SHA-256 · tenant-aware
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function LoginPage() {
+  return (
     <AuthShell>
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Sign in to NexusBridge</CardTitle>
-          <CardDescription>
-            Demo runs in simulate mode — sign in as the tenant admin without any
-            credentials. Production connects to Microsoft Entra ID (SSO).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-xs text-fg-muted">
-            Work or school email
-            <Input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@shivam.local"
-            />
-          </label>
-          {error && <p className="text-xs text-danger">{error}</p>}
-          <Button onClick={handleDemoLogin} className="w-full">
-            Continue with single sign-on
-          </Button>
-          <p className="text-center text-[11px] text-fg-muted">
-            SSO via Microsoft Entra ID · SHA-256 · tenant-aware
-          </p>
-        </CardContent>
-      </Card>
+      <React.Suspense fallback={
+        <div className="flex flex-col items-center gap-3 py-10 text-fg-muted">
+          <Spinner size={22} />
+          <p className="text-sm">Loading sign-in options…</p>
+        </div>
+      }>
+        <LoginForm />
+      </React.Suspense>
     </AuthShell>
   );
 }

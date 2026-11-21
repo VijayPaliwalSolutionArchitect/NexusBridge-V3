@@ -1,16 +1,23 @@
 "use client";
-/*
- * app/(workspace)/copilot/page.tsx — the flagship tenant Copilot workspace.
- * Owner: SHIVAM ITCS · PRD F1–F7. A conversational message feed with:
- *   - streaming answer via fetch + ReadableStream reader (the API streams token
- *     deltas as chunked SSE-ish lines when served; if the API returns a plain
- *     JSON ChatResponse we fall back to rendering it whole — see readStream below)
- *   - a Sources rail: click-through source cards, one per citation
- *   - an expandable cost+trace footer on every assistant turn: model, tokens,
- *     USD cost, latency, and the retrieval/policy trace (PRD F7 — cost visible)
- * Chat state is local; demo questions seed the session so the rail isn't empty.
- */
+
 import * as React from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Bot,
+  User,
+  Sparkles,
+  Clock,
+  DollarSign,
+  Cpu,
+  FileText,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Send,
+  ShieldCheck,
+  Search,
+} from "lucide-react";
 import { api, API_BASE, ApiError, DEMO_HEADERS } from "@/lib/api-client";
 import type { ChatResponse, SourceCard } from "@/lib/types";
 import { fmtUsd, fmtMs, fmtNum } from "@/lib/format";
@@ -29,9 +36,10 @@ interface Turn {
 }
 
 const SUGGESTIONS = [
-  "What deals are closing this quarter?",
-  "Summarise the Contoso onboarding notes",
-  "Which customers churned in Q3?",
+  "Where is the Q3 revenue forecast doc?",
+  "What is Brightline Logistics lead status?",
+  "Summarize O365 adoption issues",
+  "Show active deals closing this quarter",
 ];
 
 export default function CopilotPage() {
@@ -39,8 +47,12 @@ export default function CopilotPage() {
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  // One footer pinned open at a time (index into turns).
   const [openFooter, setOpenFooter] = React.useState<number | null>(null);
+  const messagesEndRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [turns, busy]);
 
   const send = React.useCallback(async (text: string) => {
     const trimmed = text.trim();
@@ -53,9 +65,6 @@ export default function CopilotPage() {
     const asstTurn: Turn = { id: crypto.randomUUID(), role: "assistant", content: "" };
     setTurns((p) => [...p, userTurn, asstTurn]);
 
-    // Streaming: the copilot route returns Server-Sent-Event-ish chunks when the
-    // pipeline streams. We read bytes and accumulate "delta" payloads; on any
-    // content-type that isn't streamed we just parse the full JSON response.
     const ctrl = new AbortController();
     try {
       const res = await fetch(`${API_BASE}/v1/copilot/chat`, {
@@ -67,11 +76,16 @@ export default function CopilotPage() {
         body: JSON.stringify({ message: trimmed, persona: "power-user" }),
         signal: ctrl.signal,
       });
+
       if (!res.ok) {
         let detail = res.statusText;
-        try { const b = await res.json(); detail = b.detail || detail; } catch { /* noop */ }
+        try {
+          const b = await res.json();
+          detail = b.detail || detail;
+        } catch { /* noop */ }
         throw new ApiError(res.status, detail);
       }
+
       const ct = res.headers.get("content-type") || "";
       if (ct.includes("text/event-stream") || ct.includes("application/x-ndjson")) {
         await readStream(res, (delta) => {
@@ -82,7 +96,6 @@ export default function CopilotPage() {
             return copy;
           });
         });
-        // Finalise footer by re-requesting? No — readStream captures meta below.
       } else {
         const body = (await res.json()) as ChatResponse;
         setTurns((p) =>
@@ -96,40 +109,71 @@ export default function CopilotPage() {
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : "Copilot request failed.";
       setError(msg);
-      setTurns((p) => p.map((t) => t.id === asstTurn.id ? { ...t, content: msg } : t));
+      setTurns((p) => p.map((t) => (t.id === asstTurn.id ? { ...t, content: msg } : t)));
     } finally {
       setBusy(false);
       ctrl.abort();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy]);
 
-  /* Demo convenience: clicking a suggestion sends it. */
-  const sendSuggestion = async (s: string) => { await send(s); };
+  const sendSuggestion = async (s: string) => {
+    await send(s);
+  };
 
-  // Footer computation — show key cost/latency stats for whichever turn is open.
   const focused = openFooter !== null ? turns[openFooter] : undefined;
 
   return (
-    <div className="flex h-full gap-5">
-      {/* message feed */}
-      <section className="flex min-w-0 flex-1 flex-col">
-        <header className="mb-4 flex items-center justify-between">
-          <h1 className="text-lg font-semibold text-fg-strong">Copilot workspace</h1>
-          <Badge tone="info">M365 · D365</Badge>
+    <div className="flex h-[calc(100vh-2.5rem)] gap-6">
+      {/* Main Conversation Stream */}
+      <section className="flex min-w-0 flex-1 flex-col rounded-2xl border border-border/80 bg-surface/70 backdrop-blur-xl p-5 shadow-xl">
+        <header className="mb-4 flex items-center justify-between pb-3 border-b border-border/60">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600/20 text-cyan-400 border border-blue-500/30">
+              <Bot className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-fg-strong flex items-center gap-2">
+                Copilot Intelligence Workspace
+                <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] text-emerald-400 font-mono">
+                  Grounding: Active
+                </span>
+              </h1>
+              <p className="text-xs text-fg-muted">
+                Cross-source synthesis across SharePoint, OneDrive, and Dynamics 365 Dataverse
+              </p>
+            </div>
+          </div>
+
+          <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-fg-muted">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>5-Pool Budget Router: <strong className="text-cyan-400">Balanced</strong></span>
+          </div>
         </header>
 
-        <div className="flex-1 space-y-4 overflow-y-auto pr-1">
+        {/* Message Feed */}
+        <div className="flex-1 space-y-4 overflow-y-auto pr-2">
           {turns.length === 0 && (
-            <div className="flex h-full flex-col items-center justify-center gap-6 text-center">
-              <p className="text-fg-muted">Ask anything across your tenant&apos;s footprint.</p>
-              <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex h-full flex-col items-center justify-center gap-6 text-center max-w-xl mx-auto">
+              <div className="h-16 w-16 rounded-2xl bg-gradient-to-tr from-blue-600/20 to-cyan-500/20 border border-blue-500/30 flex items-center justify-center text-cyan-400 shadow-xl shadow-blue-500/10">
+                <Sparkles className="h-8 w-8" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-fg-strong mb-1">
+                  How can NexusBridge assist your enterprise today?
+                </h3>
+                <p className="text-sm text-fg-muted leading-relaxed">
+                  Ask natural language questions across your tenant&apos;s footprint. Every answer cites verified sources, every write requires approval, and every penny of spend is traceable.
+                </p>
+              </div>
+
+              {/* Suggestion Chips */}
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
                 {SUGGESTIONS.map((s) => (
                   <button
                     key={s}
                     onClick={() => sendSuggestion(s)}
                     disabled={busy}
-                    className="rounded-full border border-border bg-surface2 px-3 py-1.5 text-sm text-fg-muted hover:text-fg-strong hover:border-brand/40 disabled:opacity-50"
+                    className="rounded-xl border border-border/80 bg-surface2/70 px-3.5 py-2 text-xs font-medium text-fg-muted hover:text-white hover:border-blue-500/40 hover:bg-surface3/80 transition-all shadow-sm"
                   >
                     {s}
                   </button>
@@ -138,147 +182,226 @@ export default function CopilotPage() {
             </div>
           )}
 
-          {turns.map((t, i) => (
-            <div key={t.id} className={`flex ${t.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[78%] rounded-lg px-4 py-2.5 text-sm leading-relaxed
-                  ${t.role === "user"
-                    ? "bg-brand text-brand-fg"
-                    : "border border-border bg-surface"}`}
+          <AnimatePresence>
+            {turns.map((t, i) => (
+              <motion.div
+                key={t.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+                className={`flex gap-3 ${t.role === "user" ? "justify-end" : "justify-start"}`}
               >
-                {t.content || (busy && i === turns.length - 1 ? <TypingBubble /> : null)}
-                {t.role === "assistant" && t.footer && (
-                  <button
-                    onClick={() => setOpenFooter(openFooter === i ? null : i)}
-                    className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-fg-muted hover:text-brand"
-                  >
-                    ◴ cost &amp; trace {openFooter === i ? "▴" : "▾"}
-                  </button>
+                {t.role === "assistant" && (
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600/20 text-cyan-400 border border-blue-500/30 mt-1">
+                    <Bot className="h-4 w-4" />
+                  </div>
                 )}
-              </div>
-            </div>
-          ))}
+
+                <div
+                  className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                    t.role === "user"
+                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/20"
+                      : "border border-border/80 bg-surface2/80 text-fg-strong shadow-sm"
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap">{t.content || (busy && i === turns.length - 1 ? <TypingBubble /> : null)}</p>
+
+                  {t.role === "assistant" && t.footer && (
+                    <div className="mt-3 pt-2 border-t border-border/50 flex items-center justify-between text-[11px] font-mono text-fg-muted">
+                      <div className="flex items-center gap-3">
+                        <span className="text-emerald-400 flex items-center gap-1">
+                          <DollarSign className="w-3 h-3" /> {fmtUsd(t.footer.cost_usd)}
+                        </span>
+                        <span className="text-blue-400 flex items-center gap-1">
+                          <Clock className="w-3 h-3" /> {fmtMs(t.footer.total_ms ?? t.footer.retrieval_ms)}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => setOpenFooter(openFooter === i ? null : i)}
+                        className="inline-flex items-center gap-1 text-cyan-400 hover:underline"
+                      >
+                        <span>Telemetry</span>
+                        {openFooter === i ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {t.role === "user" && (
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface2 text-fg-muted border border-border mt-1">
+                    <User className="h-4 w-4" />
+                  </div>
+                )}
+              </motion.div>
+            ))}
+          </AnimatePresence>
+          <div ref={messagesEndRef} />
         </div>
 
-        {/* composer */}
+        {/* Composer Form */}
         <form
-          onSubmit={(e) => { e.preventDefault(); send(input); }}
-          className="mt-4 flex items-center gap-2 border-t border-border pt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input);
+          }}
+          className="mt-4 flex items-center gap-2 border-t border-border/60 pt-4"
         >
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about your SharePoint, OneDrive or Dynamics data…"
+            placeholder="Ask about your SharePoint documents, OneDrive, or Dynamics CRM..."
             disabled={busy}
+            className="bg-surface2/60 border-border/80 text-fg-strong placeholder:text-fg-muted/60 h-11 rounded-xl"
           />
-          <Button type="submit" disabled={busy || !input.trim()} className="shrink-0">
-            {busy ? <Spinner size={14} /> : "Send"}
+          <Button
+            type="submit"
+            disabled={busy || !input.trim()}
+            className="shrink-0 h-11 px-5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:opacity-95 text-white font-medium"
+          >
+            {busy ? <Spinner size={16} /> : <Send className="w-4 h-4" />}
           </Button>
         </form>
-        {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+        {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
       </section>
 
-      {/* sources rail */}
-      <aside className="flex w-80 shrink-0 flex-col gap-3">
-        <h2 className="text-sm font-semibold text-fg-strong">Sources</h2>
-        <div className="flex-1 space-y-2 overflow-y-auto">
-          {turns.length === 0 && (
-            <p className="text-xs text-fg-muted">Citations from each answer appear here, click-through to the source.</p>
-          )}
-          {turns
-            .filter((t) => t.role === "assistant" && t.citations?.length)
-            .flatMap((t) => (t.citations || []))
-            .map((src, idx) => (
-              <SourceRow key={`${src.id}-${idx}`} src={src} />
-            ))}
-        </div>
-      </aside>
-
-      {/* expandable cost+trace footer */}
-      {focused && focused.footer && (
-        <footer className="mt-4 rounded-lg border border-border bg-surface p-4 text-xs text-fg-muted">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="font-semibold text-fg-strong">Cost &amp; trace</span>
-            <Button variant="ghost" size="sm" onClick={() => setOpenFooter(null)}>Close</Button>
-          </div>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
-            <Stat label="Model" value={focused.footer.model} />
-            <Stat label="Tokens" value={`${fmtNum(focused.footer.tokens_out)} out`} />
-            <Stat label="Cost" value={fmtUsd(focused.footer.cost_usd)} />
-            <Stat label="Latency" value={fmtMs(focused.footer.total_ms ?? focused.footer.retrieval_ms)} />
-          </div>
-          {focused.footer.steps && focused.footer.steps.length > 0 && (
-            <div className="mt-3 space-y-1 border-t border-border pt-3">
-              {focused.footer.steps.map((s, i) => (
-                <div key={i} className="flex items-center justify-between">
-                  <span className="font-mono">{s.name}</span>
-                  <span className="font-mono text-fg-muted">{fmtMs(s.duration_ms)}</span>
-                </div>
-              ))}
+      {/* Sources Rail & Telemetry Drawer */}
+      <aside className="hidden lg:flex w-84 shrink-0 flex-col gap-4">
+        {/* Source Cards */}
+        <div className="flex-1 rounded-2xl border border-border/80 bg-surface/70 backdrop-blur-xl p-4 shadow-xl flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b border-border/60">
+            <div className="flex items-center gap-2">
+              <Search className="w-4 h-4 text-cyan-400" />
+              <h2 className="text-sm font-bold text-fg-strong">Cited Knowledge</h2>
             </div>
-          )}
-        </footer>
-      )}
+            <span className="text-[11px] font-mono text-fg-muted">Hybrid RRF</span>
+          </div>
+
+          <div className="flex-1 space-y-3 overflow-y-auto pt-3">
+            {turns.length === 0 && (
+              <p className="text-xs text-fg-muted text-center py-8">
+                Click-through source cards from your queries will appear here.
+              </p>
+            )}
+            {turns
+              .filter((t) => t.role === "assistant" && t.citations?.length)
+              .flatMap((t) => t.citations || [])
+              .map((src, idx) => (
+                <SourceRow key={`${src.id}-${idx}`} src={src} />
+              ))}
+          </div>
+        </div>
+
+        {/* Telemetry Drawer when open */}
+        {focused && focused.footer && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            className="rounded-2xl border border-border/80 bg-surface2/90 p-4 text-xs font-mono shadow-xl space-y-3"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-border/60">
+              <span className="font-bold text-fg-strong flex items-center gap-1.5">
+                <Cpu className="w-3.5 h-3.5 text-purple-400" /> Trace Execution Details
+              </span>
+              <button onClick={() => setOpenFooter(null)} className="text-fg-muted hover:text-white">
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div>
+                <span className="text-fg-muted block">Model:</span>
+                <span className="text-purple-300 font-semibold">{focused.footer.model}</span>
+              </div>
+              <div>
+                <span className="text-fg-muted block">Tokens Out:</span>
+                <span className="text-cyan-300 font-semibold">{fmtNum(focused.footer.tokens_out)}</span>
+              </div>
+              <div>
+                <span className="text-fg-muted block">USD Spend:</span>
+                <span className="text-emerald-300 font-semibold">{fmtUsd(focused.footer.cost_usd)}</span>
+              </div>
+              <div>
+                <span className="text-fg-muted block">Total Time:</span>
+                <span className="text-blue-300 font-semibold">{fmtMs(focused.footer.total_ms ?? focused.footer.retrieval_ms)}</span>
+              </div>
+            </div>
+
+            {focused.footer.steps && focused.footer.steps.length > 0 && (
+              <div className="pt-2 border-t border-border/50 space-y-1">
+                {focused.footer.steps.map((s, i) => (
+                  <div key={i} className="flex items-center justify-between text-[10px]">
+                    <span className="text-fg-muted">{s.name}</span>
+                    <span className="text-cyan-400">{fmtMs(s.duration_ms)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </aside>
     </div>
   );
 }
 
-/* A click-through source card in the rail. */
 function SourceRow({ src }: { src: SourceCard }) {
   const inner = (
-    <Card className="cursor-pointer transition-colors hover:border-brand/50">
-      <CardContent className="p-3">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-fg-strong">{src.title}</span>
-          <Badge tone="info">{src.source}</Badge>
-        </div>
-        {src.snippet && (
-          <p className="line-clamp-3 text-xs leading-relaxed text-fg-muted">{src.snippet}</p>
-        )}
-        <div className="mt-2 flex items-center gap-2 text-[10px] text-fg-muted">
-          <span>{src.kind}</span>
-          <span>·</span>
-          <span>scope: {src.scope || "tenant"}</span>
-          {typeof src.relevance === "number" && <span>·</span> &&
-            <span>{Math.round(src.relevance * 100)}%</span>}
-        </div>
-      </CardContent>
-    </Card>
-  );
-  return src.url ? <a href={src.url} target="_blank" rel="noreferrer" className="block">{inner}</a> : inner;
-}
+    <div className="glass-card-interactive rounded-xl p-3 border border-border/60 hover:border-blue-500/40 text-left cursor-pointer">
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <span className="text-xs font-bold text-fg-strong truncate flex items-center gap-1.5">
+          <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+          {src.title}
+        </span>
+        <span className="rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 px-1.5 py-0.5 text-[9px] font-mono">
+          {src.source}
+        </span>
+      </div>
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-[10px] uppercase tracking-wide text-fg-muted">{label}</dt>
-      <dd className="font-mono text-fg-strong">{value}</dd>
+      {src.snippet && (
+        <p className="line-clamp-2 text-[11px] leading-relaxed text-fg-muted mb-2 italic">
+          &ldquo;{src.snippet}&rdquo;
+        </p>
+      )}
+
+      <div className="flex items-center justify-between text-[10px] text-fg-muted pt-1 border-t border-border/40 font-mono">
+        <span>Scope: {src.scope || "tenant"}</span>
+        {typeof src.relevance === "number" && (
+          <span className="text-emerald-400 font-semibold">
+            {Math.round(src.relevance * 100)}% match
+          </span>
+        )}
+      </div>
     </div>
+  );
+
+  return src.url ? (
+    <a href={src.url} target="_blank" rel="noreferrer" className="block">
+      {inner}
+    </a>
+  ) : (
+    inner
   );
 }
 
 function TypingBubble() {
   return (
-    <span className="inline-flex items-center gap-1" aria-label="Copilot is typing">
-      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-fg-muted" />
-      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-fg-muted [animation-delay:120ms]" />
-      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-fg-muted [animation-delay:240ms]" />
+    <span className="inline-flex items-center gap-1.5 py-1" aria-label="Copilot is thinking">
+      <span className="h-2 w-2 animate-bounce rounded-full bg-cyan-400" />
+      <span className="h-2 w-2 animate-bounce rounded-full bg-blue-400 [animation-delay:150ms]" />
+      <span className="h-2 w-2 animate-bounce rounded-full bg-purple-400 [animation-delay:300ms]" />
     </span>
   );
 }
 
-/** Read a streaming response body, yielding decoded text deltas. Tolerates both
- * server-sent-event lines ("data: …") and raw-chunk streaming. */
 async function readStream(res: Response, onDelta: (d: string) => void): Promise<void> {
   const reader = res.body?.getReader();
   if (!reader) return;
   const decoder = new TextDecoder();
   let buf = "";
+
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     buf += decoder.decode(value, { stream: true });
-    // Split on newlines; keep the incomplete trailing chunk for next read.
     const lines = buf.split("\n");
     buf = lines.pop() || "";
     for (const raw of lines) {
@@ -289,9 +412,12 @@ async function readStream(res: Response, onDelta: (d: string) => void): Promise<
         const obj = JSON.parse(payload);
         if (typeof obj.delta === "string") onDelta(obj.delta);
         else if (typeof obj.answer === "string") onDelta(obj.answer);
-      } catch { onDelta(payload + " "); }
+      } catch {
+        onDelta(payload + " ");
+      }
     }
   }
+
   const tail = buf.trim();
   if (tail) onDelta(tail + " ");
 }

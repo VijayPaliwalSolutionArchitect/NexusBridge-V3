@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 
-export default function CallbackPage() {
+function CallbackContent() {
   const router = useRouter();
   const params = useSearchParams();
   const code = params.get("code") || "demo";
@@ -48,37 +48,49 @@ export default function CallbackPage() {
   }, [code, state, router]);
 
   return (
+    <Card className="w-full max-w-sm">
+      <CardHeader>
+        <CardTitle>
+          {status === "exchanging" ? "Completing SSO…" :
+           status === "ok" ? "You're in" : "Sign-in issue"}
+        </CardTitle>
+        <CardDescription>
+          {status === "exchanging" && (
+            <>
+              Exchange the authorization code <span className="font-mono text-fg-muted text-xs">{code}</span>{" "}
+              for an id-token session — same path Microsoft Entra takes in production.
+            </>
+          )}
+          {message && <span className={status === "error" ? "text-danger" : ""}>{message}</span>}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {status === "exchanging" ? (
+          <div className="flex items-center gap-2 text-fg-muted"><Spinner size={16} /> Exchanging…</div>
+        ) : status === "ok" ? (
+          <p className="text-xs text-fg-muted">Redirecting you to the Copilot workspace…</p>
+        ) : (
+          <Button variant="outline" className="w-full" onClick={() => router.push("/auth/login")}>
+            Back to sign-in
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function CallbackPage() {
+  return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-surface2/60 to-surface p-4">
       <div className="flex w-full flex-col items-center gap-6">
         <Logo />
-        <Card className="w-full max-w-sm">
-          <CardHeader>
-            <CardTitle>
-              {status === "exchanging" ? "Completing SSO…" :
-               status === "ok" ? "You&apos;re in" : "Sign-in issue"}
-            </CardTitle>
-            <CardDescription>
-              {status === "exchanging" && (
-                <>
-                  Exchange the authorization code <span className="font-mono text-fg-muted text-xs">{code}</span>{" "}
-                  for an id-token session — same path Microsoft Entra takes in production.
-                </>
-              )}
-              {message && <span className={status === "error" ? "text-danger" : ""}>{message}</span>}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {status === "exchanging" ? (
-              <div className="flex items-center gap-2 text-fg-muted"><Spinner size={16} /> Exchanging…</div>
-            ) : status === "ok" ? (
-              <p className="text-xs text-fg-muted">Redirecting you to the Copilot workspace…</p>
-            ) : (
-              <Button variant="outline" className="w-full" onClick={() => router.push("/auth/login")}>
-                Back to sign-in
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <React.Suspense fallback={
+          <Card className="w-full max-w-sm p-6 flex items-center justify-center gap-2 text-fg-muted">
+            <Spinner size={16} /> Loading authentication...
+          </Card>
+        }>
+          <CallbackContent />
+        </React.Suspense>
       </div>
     </main>
   );

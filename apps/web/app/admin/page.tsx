@@ -281,7 +281,7 @@ function LlmTab({ onError }: TabProps) {
           <Card key={m.id}>
             <CardHeader>
               <CardTitle className="text-sm font-mono">{m.name}</CardTitle>
-              <CardDescription>{m.kind} · {fmtUsd(m.cost_per_1k_in)}/1k in · {fmtUsd(m.cost_per_1k_out)}/1k out{m.override(m)}</CardDescription>
+              <CardDescription>{m.kind} · {fmtUsd(m.cost_per_1k_in)}/1k in · {fmtUsd(m.cost_per_1k_out)}/1k out</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-2">
               <BudgetInput label="Monthly budget cap (USD)" value={m.monthly_budget_cap_usd ?? 0} onChange={(v) => setBudget(m.id, v)} />
@@ -318,7 +318,7 @@ function IndexTab({ onError }: TabProps) {
       <div className="grid gap-3 md:grid-cols-3">
         <Metric label="Documents" value={fmtNum(totalDocs)} />
         <Metric label="Chunks" value={fmtNum(totalChunks)} />
-        <Metric label="Max freshness" value={fmtMs(Math.max(...data.connectors.map((c) => c.freshness_s), 0) * 1000, 1)} />
+        <Metric label="Max freshness" value={fmtMs(Math.max(...data.connectors.map((c) => c.freshness_s), 0) * 1000)} />
       </div>
       <Card>
         <CardContent className="space-y-3">
@@ -332,7 +332,7 @@ function IndexTab({ onError }: TabProps) {
                 </div>
                 <div className="text-right text-xs text-fg-muted">
                   <p>{fmtNum(c.doc_count)} docs · {fmtNum(c.chunk_count)} chunks</p>
-                  <p>{freshness ? `synced ${fmtMs(c.freshness_s * 1000, 1)} ago` : "not indexed"}</p>
+                  <p>{freshness ? `synced ${fmtMs(c.freshness_s * 1000)} ago` : "not indexed"}</p>
                 </div>
               </div>
             );
