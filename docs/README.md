@@ -27,6 +27,7 @@ Welcome to the **NexusBridge V3** authoritative knowledge base. This directory c
 
 | Document | Purpose & Coverage |
 |---|---|
+| [`SYSTEM-ARCHITECTURE-AND-DIAGRAMS.md`](SYSTEM-ARCHITECTURE-AND-DIAGRAMS.md) | **Comprehensive Architectural Blueprint:** 5 bands, module connections, sequence lifecycles, 3 state machines, telemetry payloads, and modification guides |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | High-level 5-band architecture: Ingress edge, AI core, data spine, Next.js workspace |
 | [`architecture/ARCHITECTURE.md`](architecture/ARCHITECTURE.md) | Deep component-wise architecture: .NET 8 Ingress, FastAPI core, FastMCP, Vectorstore |
 | [`architecture/WRITE-GOVERNANCE.md`](architecture/WRITE-GOVERNANCE.md) | **The Core Security Path:** Human-in-the-loop write governance, before/after diffs, and Dataverse audit |
