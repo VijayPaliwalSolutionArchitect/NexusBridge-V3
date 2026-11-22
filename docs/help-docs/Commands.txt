@@ -666,3 +666,74 @@ python -m pytest tests/ -q
 ```
 
 Keep this handbook handy. Running these terminal diagnostic patterns will allow you to pinpoint and resolve any failure in minutes.
+
+>>>...
+Ran check git config author
+Ran check recent git author formats
+Ran search Vijay email in docs
+Created CLI-AND-DEVELOPMENT-HANDBOOK.md
+Created TROUBLESHOOTING-AND-TRIAGE-HANDBOOK.md
+Edited README.md
+Ran commit in pieces and push as Vijay Paliwal · Exited with code 1
+
+Error: API error (attempt 1): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": Post "https://oauth2.googleapis.com/token": dial tcp: lookup oauth2.googleapis.com: no such host (Error ID: 894fd4fa-3531-4409-9466-4e6ea4c43a3f-1139)
+
+Error: API error (attempt 2): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": Post "https://oauth2.googleapis.com/token": dial tcp: lookup oauth2.googleapis.com: no such host (Error ID: 894fd4fa-3531-4409-9466-4e6ea4c43a3f-1140)
+
+Error: API error (attempt 3): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": Post "https://oauth2.googleapis.com/token": dial tcp: lookup oauth2.googleapis.com: no such host (Error ID: 894fd4fa-3531-4409-9466-4e6ea4c43a3f-1141)
+
+Error: API error (attempt 4): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": Post "https://oauth2.googleapis.com/token": dial tcp: lookup oauth2.googleapis.com: no such host (Error ID: 894fd4fa-3531-4409-9466-4e6ea4c43a3f-1142)
+
+Error: API error (attempt 5): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": Post "https://oauth2.googleapis.com/token": dial tcp: lookup oauth2.googleapis.com: no such host (Error ID: 894fd4fa-3531-4409-9466-4e6ea4c43a3f-1143)
+
+Ran test network and retry git push
+Ran verify git log author and messages
+Ran final git status check
+
+Error: API error (attempt 1): request failed: Post "https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": write tcp 192.168.1.24:60475->172.217.112.4:443: wsasend: An existing connection was forcibly closed by the remote host. (Error ID: 894fd4fa-3531-4409-9466-4e6ea4c43a3f-1152)
+
+Ran inspect untracked help files
+Ran commit help docs and push as Vijay Paliwal
+Ran verify completely clean status
+
+All documentation, terminal engineering manuals, and triage guides have been committed **in pieces** with human-style, decorated Conventional Commits under your author identity **Vijay Paliwal**, and pushed to GitHub:
+
+- **Repository:** [https://github.com/VijayPaliwalSolutionArchitect/NexusBridge-V2.git](https://github.com/VijayPaliwalSolutionArchitect/NexusBridge-V2.git)
+- **Branch:** `main`
+- **Committer / Author:** `Vijay Paliwal <vijay.paliwal@shivamitcs.com>`
+- **Working Tree:** `100% Clean (nothing to commit, working tree clean)`
+
+---
+
+### Commit History Breakdown
+
+```text
+* 9df7fd1 (HEAD -> main, origin/main) docs(help-docs): archive developer reference notes and command guides
+|   Author: Vijay Paliwal <vijay.paliwal@shivamitcs.com>
+|   - Track development execution history and engineering quick reference in help-docs
+|   
+* 36ad843 docs(triage): add production war-room troubleshooting & file management field guide
+|   Author: Vijay Paliwal <vijay.paliwal@shivamitcs.com>
+|   - Document forensic log slicing, socket conflicts, process deadlocks, and network diagnostics
+|   - Include Windows 11 host workarounds: PowerShell execution policies, locked handles, Win32 long paths
+|   - Detail 60-second disaster recovery checklist for zero-downtime platform triage
+|   - Update root documentation index with newly authored engineering manuals
+|   
+* 40c13c2 docs(cli): author comprehensive terminal & development engineering manual
+    Author: Vijay Paliwal <vijay.paliwal@shivamitcs.com>
+    - Curate exhaustive terminal reference across Windows PowerShell and Linux Bash
+    - Cover full stack toolchains: Python 3.14, .NET 8, Next.js 15, Git, Docker, Postgres, Qdrant, Redis
+    - Provide production Makefile directives and senior engineer pro-tips for rapid CLI development
+```
+
+---
+
+### Authoritative Documentation Links in `docs/`
+
+| Document | Path | Key Highlights |
+| :--- | :--- | :--- |
+| **Terminal & Development Handbook** | [docs/CLI-AND-DEVELOPMENT-HANDBOOK.md](file:///c:/Vijay-Projects/NexusBridge-V3/docs/CLI-AND-DEVELOPMENT-HANDBOOK.md) | • **Part A:** Cross-platform shell reference (PowerShell vs Bash), directory operations, pipes (`\|`), file streams (`>`, `>>`), process lifecycle, port inspection.<br>• **Part B:** Deep developer CLI guides for Python 3.14 (`uv`, `ruff`, `pytest`, `uvicorn`), .NET 8 LTS (`dotnet new/build/publish`), Node.js / Next.js 15, Git advanced history/reflog, Docker multi-container orchestration, and Postgres/Redis/Qdrant CLIs. |
+| **Troubleshooting & Triage Field Manual** | [docs/TROUBLESHOOTING-AND-TRIAGE-HANDBOOK.md](file:///c:/Vijay-Projects/NexusBridge-V3/docs/TROUBLESHOOTING-AND-TRIAGE-HANDBOOK.md) | • **Part 1:** Deep file management, recursive batching, file diffing, SHA256 hashes, large model size tracking.<br>• **Part 2:** War-room diagnostics: socket collisions (freeing port 8000/3000), TCP vs ICMP network probes, CPU/RAM leak triage, context-aware log grep, container exit 137/1 debugging, and Windows 11 quirks (Execution policies, file locks, long path limit). |
+| **Operations & Run Handbook** | [docs/OPERATIONS-HANDBOOK.md](file:///c:/Vijay-Projects/NexusBridge-V3/docs/OPERATIONS-HANDBOOK.md) | 10-second verification battery, local dev setup, E2E checks, and Docker port map. |
+| **System Architecture & Diagrams** | [docs/SYSTEM-ARCHITECTURE-AND-DIAGRAMS.md](file:///c:/Vijay-Projects/NexusBridge-V3/docs/SYSTEM-ARCHITECTURE-AND-DIAGRAMS.md) | 5-band topology, module connections, sequence lifecycles, 3 state machines, and payload formats. |
+| **Documentation Master Index** | [docs/README.md](file:///c:/Vijay-Projects/NexusBridge-V3/docs/README.md) | Updated table of contents cataloging all engineering and architectural manuals. |
