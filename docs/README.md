@@ -15,6 +15,8 @@ Welcome to the **NexusBridge V3** authoritative knowledge base. This directory c
 |---|---|
 | [`../README.md`](../README.md) | 60-second executive summary, 5-band architecture, ports matrix, quickstart commands |
 | [`OPERATIONS-HANDBOOK.md`](OPERATIONS-HANDBOOK.md) | **Complete Operations Handbook:** How to run, test, and verify that all systems are A-OK |
+| [`CLI-AND-DEVELOPMENT-HANDBOOK.md`](CLI-AND-DEVELOPMENT-HANDBOOK.md) | **Master Terminal CLI Reference:** General shell commands, Python, .NET, Next.js, Git, Docker, and Database tooling |
+| [`TROUBLESHOOTING-AND-TRIAGE-HANDBOOK.md`](TROUBLESHOOTING-AND-TRIAGE-HANDBOOK.md) | **Production Triage Manual:** File management, port conflicts, memory leaks, log forensics, and disaster recovery |
 | [`CAPABILITIES-AND-FEATURES.md`](CAPABILITIES-AND-FEATURES.md) | **Feature Inventory & UI/UX Pro:** 5-band capabilities, guardrails, and Front-End design details |
 | [`ROADMAP-AND-INTEGRATIONS.md`](ROADMAP-AND-INTEGRATIONS.md) | **Roadmap & Ecosystem:** Microsoft 365, Dataverse, Teams, OneNote, and autonomous intelligence |
 | [`deployment/WINDOWS-11-SETUP.md`](deployment/WINDOWS-11-SETUP.md) | Getting NexusBridge V3 running on **Windows 11** (verified commands, Python 3.14 fixes, zero-credential simulation) |
