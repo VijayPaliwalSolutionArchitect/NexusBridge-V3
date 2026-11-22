@@ -1,0 +1,668 @@
+Here is your masterclass terminal handbook designed specifically for senior architects and lead engineers. 
+
+Terminal fluency gives you **speed, reproducibility, scriptability, and full visibility** into the operating system and runtimes that GUIs intentionally hide.
+
+---
+
+# PART A: General Operating System & Shell Commands
+
+In enterprise engineering, you frequently toggle between **Windows (PowerShell)** and **Linux / macOS / WSL (Bash/Zsh)**. Below is the cross-platform reference with clear explanations.
+
+### 1. Navigation, Inspection & Directory Operations
+
+| Concept / Task | Linux / Bash / macOS | Windows PowerShell | What It Actually Does & Senior Pro-Tips |
+| :--- | :--- | :--- | :--- |
+| **List Directory** | `ls -la` | `ls` or `dir` or `Get-ChildItem` | Lists files. `-l` gives permissions, size, owner; `-a` shows hidden files (`.env`, `.git`). In PowerShell, `Get-ChildItem -Hidden` shows dot-files. |
+| **Current Path** | `pwd` | `pwd` or `(Get-Location).Path` | Prints Working Directory (absolute path). Essential when debugging relative import bugs. |
+| **Change Directory** | `cd path/to/dir` | `cd path/to/dir` | Moves your shell session into a target folder. `cd ..` goes up one level; `cd -` (Linux) or `cd ~` goes to home directory. |
+| **Create Folder** | `mkdir -p a/b/c` | `mkdir -p a/b/c` | `-p` (parents) creates all intermediate directories without throwing an error if they already exist. |
+| **Remove Files/Dirs**| `rm -rf dir/` | `Remove-Item -Recurse -Force dir` | Deletes recursively. **Use with caution**: bypasses the recycle bin permanently. |
+| **Copy / Move** | `cp -r src/ dst/`<br>`mv old new` | `Copy-Item -Recurse src dst`<br>`Move-Item old new` | Copies directories recursively (`-r`) or renames/moves files. |
+
+---
+
+### 2. File Reading, Searching & Content Manipulation
+
+| Task | Linux / Bash | Windows PowerShell | Explanation & Senior Usage |
+| :--- | :--- | :--- | :--- |
+| **Display Content** | `cat file.txt` | `cat file.txt` or `Get-Content file.txt` | Dumps the full file content to standard output (terminal screen). |
+| **Head / Tail** | `head -n 20 file`<br>`tail -n 20 file` | `Get-Content file -Head 20`<br>`Get-Content file -Tail 20` | Inspects only the top or bottom $N$ lines. Great for large log files. |
+| **Follow Live Logs**| `tail -f app.log` | `Get-Content app.log -Wait -Tail 50` | Streams log updates in real-time as background processes write to disk. |
+| **Pattern Search** | `grep -rn "TODO" .` | `Select-String -Path .\* -Pattern "TODO" -Recurse` | Searches file contents for text patterns recursively. In modern setups, **ripgrep (`rg`)** is 10x faster. |
+| **Find Files** | `find . -name "*.py"` | `Get-ChildItem -Filter *.py -Recurse` | Locates files by filename pattern across subdirectories. |
+
+---
+
+### 3. Process Management, Ports & Network Diagnostics
+
+| Task | Linux / Bash | Windows PowerShell | Explanation & Senior Usage |
+| :--- | :--- | :--- | :--- |
+| **List Processes** | `ps aux` | `Get-Process` | Lists every running process, PID, CPU%, and memory footprint. |
+| **Kill Process** | `kill -9 <PID>` | `Stop-Process -Id <PID> -Force` | Sends SIGKILL signal to forcibly terminate frozen or rogue processes. |
+| **Check Port Occupancy** | `lsof -i :8000`<br>`netstat -tulnp` | `Get-NetTCPConnection -LocalPort 8000` | Identifies which process is listening on port 8000 (resolves "Port already in use" errors). |
+| **Kill Port Owner** | `fuser -k 8000/tcp` | `Stop-Process -Id (Get-NetTCPConnection -LocalPort 8000).OwningProcess -Force` | Instant one-liner to free an occupied port without rebooting. |
+| **HTTP / REST Probe** | `curl -i http://localhost:8000` | `curl.exe -i http://localhost:8000` | Issues HTTP requests from terminal. (In PowerShell, call `curl.exe` directly to avoid alias traps). |
+| **Inspect DNS / IP** | `dig google.com`<br>`ping -c 4 host` | `Resolve-DnsName google.com`<br>`Test-Connection host -Count 4` | Verifies domain name resolution and round-trip ICMP packet latency. |
+
+---
+
+### 4. Pipes, Streams & Environment Variables
+
+- **Standard Pipes (`|`)**: Passes the output of one command as input to the next:
+  ```powershell
+  # Windows: Get all python processes sorted by memory
+  Get-Process python | Sort-Object WorkingSet -Descending
+  
+  # Linux: Count how many Python files exist in the project
+  find . -name "*.py" | wc -l
+  ```
+- **Output Redirection (`>` and `>>`)**:
+  - `>` overwrites a file: `python script.py > output.log`
+  - `>>` appends to a file: `python script.py >> output.log 2>&1` (`2>&1` redirects stderr to stdout).
+- **Environment Variables**:
+  - **PowerShell**:
+    - Read: `$env:SIMULATE`
+    - Set for current session: `$env:SIMULATE="1"`
+    - Remove: `Remove-Item env:SIMULATE`
+  - **Bash / Linux**:
+    - Read: `echo $SIMULATE`
+    - Set: `export SIMULATE=1`
+    - Temporary (one-shot command): `SIMULATE=1 python main.py`
+
+---
+
+# PART B: Enterprise Development Commands
+
+---
+
+## 1. Python & Enterprise AI / Machine Learning Development
+
+### Virtual Environment & Package Management
+```bash
+# 1. Create a clean isolated virtual environment
+python -m venv .venv
+
+# 2. Activate the virtual environment
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# Linux / macOS:
+source .venv/bin/activate
+
+# 3. Upgrade pip, wheel, and setuptools to modern wheels
+python -m pip install --upgrade pip setuptools wheel
+
+# 4. Install dependencies from frozen requirements
+pip install -r requirements.txt
+
+# 5. Export exact pinned dependencies with deterministic hashes
+pip freeze > requirements.lock
+```
+
+### Modern Python Fast Tools (`uv` & `ruff`)
+*Senior architects use Rust-backed Python tools for 10x-100x speed gains:*
+```bash
+# Superfast pip alternative (installs in milliseconds)
+uv pip install -r requirements.txt
+
+# Ultra-fast linting and automatic code fixes
+ruff check . --fix
+
+# Ultra-fast code formatter (replaces Black and Flake8)
+ruff format .
+```
+
+### Static Type Checking & Code Quality
+```bash
+# Run mypy with strict enterprise flags
+python -m mypy services/ --strict --ignore-missing-imports
+
+# Check syntax compilation across all files without running them
+python -m compileall -q services/ tests/
+```
+
+### Running Server Engines (Uvicorn / FastAPI / Gunicorn)
+```powershell
+# Windows development with multi-path resolution and hot reloading:
+$env:PYTHONPATH="C:\Vijay-Projects\NexusBridge-V3;C:\Vijay-Projects\NexusBridge-V3\services\api"
+python -m uvicorn services.api.app.main:app --host 0.0.0.0 --port 8000 --reload --workers 1
+
+# Production multi-worker Linux execution:
+gunicorn -w 4 -k uvicorn.workers.UvicornWorker services.api.app.main:app --bind 0.0.0.0:8000
+```
+
+### Automated Testing (Pytest)
+```bash
+# Run full suite with verbose execution and execution time profiling
+python -m pytest tests/ -v --durations=10
+
+# Run a single test file
+python -m pytest tests/test_budget_router.py -v
+
+# Run a specific test function by name pattern (-k)
+python -m pytest -k "test_fallback_when_preferred_model_over_budget" -v
+
+# Run and halt immediately on first failure (-x) with short traceback
+python -m pytest -x --tb=short
+```
+
+---
+
+## 2. .NET 8 / C# Enterprise CLI
+
+```bash
+# 1. Create new enterprise solutions & projects
+dotnet new sln -n NexusBridge
+dotnet new webapi -n NexusBridge.Gateway -f net8.0
+dotnet sln add NexusBridge.Gateway/NexusBridge.Gateway.csproj
+
+# 2. Restore NuGet dependencies
+dotnet restore
+
+# 3. Build with zero warnings allowed (enterprise gate)
+dotnet build -c Release /p:TreatWarningsAsErrors=true
+
+# 4. Run the project locally
+dotnet run --project NexusBridge.Gateway/NexusBridge.Gateway.csproj
+
+# 5. Entity Framework Core database migrations
+dotnet ef migrations add InitialCreate --project DataAccess/
+dotnet ef database update
+
+# 6. Publish an optimized, trimmed self-contained binary
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ./publish
+```
+
+---
+
+## 3. Modern Node.js, TypeScript & Next.js 15
+
+```bash
+# 1. Clean installation matching package-lock.json exactly (CI standard)
+npm ci
+# Or with pnpm (faster, hard-linked):
+pnpm install --frozen-lockfile
+
+# 2. Start development server with Turbopack hot reloading
+npm run dev
+# Or Next.js direct:
+npx next dev --turbopack -p 3000
+
+# 3. TypeScript Type-Checking without building
+npx tsc --noEmit
+
+# 4. Production Build (Pre-renders static pages, verifies suspense boundaries)
+npm run build
+
+# 5. Run Production Server
+npm start
+
+# 6. Analyze bundle sizes and chunk dependencies
+ANALYZE=true npm run build
+```
+
+---
+
+## 4. Git & GitHub Enterprise Workflow
+
+Mastering the Git CLI separates senior engineers from juniors. Avoid GUI sync buttons:
+
+### Daily Staging, Committing & Inspecting
+```bash
+# Check status with untracked file details
+git status -s
+
+# Review visual diff of unstaged changes
+git diff
+
+# Review diff of staged changes before committing
+git diff --staged
+
+# Stage all files
+git add .
+
+# Conventional Commit standard
+git commit -m "feat(rag): add reciprocal rank fusion reranker with k=60"
+
+# Push to specific branch
+git push origin main
+```
+
+### Advanced Diagnostics & History
+```bash
+# Senior one-line log with graph, commits, author, and relative dates
+git log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit -n 15
+
+# Search who modified line 45 in a specific file
+git blame -L 40,50 services/api/app/main.py
+
+# Search git history for when a specific string was introduced or removed
+git log -S "DAILY_BUDGET_USD" -p
+```
+
+### Branching, Rebasing & Undoing Mistakes
+```bash
+# Create and switch to a feature branch
+git checkout -b feat/voice-bridge-jitter
+
+# Stash dirty uncommitted changes safely
+git stash push -m "wip: voice streaming buffer"
+git stash pop
+
+# Undo the last commit while keeping files in working directory (soft reset)
+git reset --soft HEAD~1
+
+# Emergency recovery: see every action you took in git, even deleted commits
+git reflog
+```
+
+---
+
+## 5. Docker & Container Orchestration
+
+```bash
+# 1. Build an image with a specific tag
+docker build -t nexusbridge-api:3.0.0 -f deploy/Dockerfile.api .
+
+# 2. Run a container with environment variables and port mapping
+docker run -d --name nexus-api -p 8000:8000 -e SIMULATE=1 nexusbridge-api:3.0.0
+
+# 3. Docker Compose lifecycle
+docker compose up --build -d     # Build & launch all services detached
+docker compose ps                # View status and ports of running stack
+docker compose logs -f api       # Stream live logs for a specific service
+docker compose restart web       # Restart single container
+docker compose down              # Stop and teardown containers and networks
+docker compose down -v           # Teardown AND delete named volumes (clean state)
+
+# 4. Executing an interactive shell inside a running container
+docker exec -it nexusbridge-db psql -U nexus -d nexusbridge
+
+# 5. Housekeeping: Free up gigabytes of dangling images, containers, and build cache
+docker system prune -af --volumes
+```
+
+---
+
+## 6. Database & Cache CLIs (Postgres, Qdrant, Redis)
+
+### PostgreSQL (`psql`)
+```bash
+# Connect to PostgreSQL from CLI
+psql -h localhost -p 5432 -U nexus -d nexusbridge
+
+# Useful meta-commands inside psql:
+\l          # List all databases
+\dt         # List all tables in current database
+\d+ leads   # Describe schema, columns, indexes of 'leads' table
+\timing     # Toggle query execution timer in milliseconds
+\q          # Quit psql
+```
+
+### Redis (`redis-cli`)
+```bash
+# Ping Redis server (returns PONG)
+redis-cli ping
+
+# Inspect real-time commands streaming through Redis
+redis-cli monitor
+
+# Inspect session keys
+redis-cli keys "nexus:session:*"
+
+# Check TTL (Time To Live in seconds) of a cache key
+redis-cli ttl "nexus:budget:tenant-1"
+```
+
+### Qdrant Vector DB (cURL API)
+```bash
+# Check cluster health
+curl.exe http://localhost:6333/healthz
+
+# List all collections
+curl.exe http://localhost:6333/collections
+
+# Get collection info and vector count
+curl.exe http://localhost:6333/collections/tenant-1-docs
+```
+
+---
+
+## 7. The Automation Glue: Makefile Masterclass
+
+A `Makefile` is an executable specification for your project. Instead of remembering 20-word terminal commands, you encode them into targets:
+
+```makefile
+# Run API in development mode
+dev:
+	cd services/api && SIMULATE=1 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+# Run all test gates
+test:
+	python -m pytest tests/ -v
+	python -m guardrails.selfcheck
+	python evals/run_evals.py
+
+# Clean Python caches and build artifacts
+clean:
+	find . -type d -name "__pycache__" -exec rm -rf {} +
+	find . -type d -name ".pytest_cache" -exec rm -rf {} +
+	rm -rf apps/web/.next
+```
+Then you invoke them in terminal with simply:
+```bash
+make dev
+make test
+make clean
+```
+
+---
+
+### Suggested Practice Drill for Today
+Open PowerShell in `C:\Vijay-Projects\NexusBridge-V3` and run these 4 commands:
+```powershell
+# 1. Check which port is active
+Get-NetTCPConnection -LocalPort 8000, 3000 | Format-Table LocalAddress, LocalPort, State, OwningProcess
+
+# 2. Inspect the latest 5 git commits in one line
+git log --oneline -n 5
+
+# 3. Search for where "DAILY_BUDGET_USD" is referenced in Python files
+Get-ChildItem -Recurse -Filter *.py | Select-String -Pattern "DAILY_BUDGET_USD"
+
+# 4. Probe the live backend health endpoint directly
+curl.exe -i http://localhost:8000/readyz
+```
+
+Running these commands will build muscle memory and give you complete terminal control over your enterprise architecture.
+
+>>>...
+
+# Enterprise Troubleshooting & File-Management Command Handbook
+
+When enterprise systems fail in production or staging, GUIs are the first thing to become unresponsive or misleading. Terminal triage is the **fastest, most authoritative way to inspect ground reality**.
+
+Below is your field manual divided into:
+- **Part 1: Deep General File-Management & Inspection**
+- **Part 2: The Production War-Room Troubleshooting Toolkit**
+
+---
+
+# PART 1: General File Management & Inspection
+
+---
+
+### 1. File & Directory Creation, Bulk Moves, and Deletions
+
+| Task | Linux / Bash | Windows PowerShell | Real-World Scenario / Pro-Tip |
+| :--- | :--- | :--- | :--- |
+| **Create Blank File** | `touch .env.local` | `New-Item -ItemType File .env.local` | Creates an empty file or updates its modification timestamp without opening an editor. |
+| **Create Deep Nested Directories** | `mkdir -p services/v2/core/adapters` | `New-Item -ItemType Directory -Path services/v2/core/adapters -Force` | The `-p` / `-Force` flag prevents crashes if parent directories do not exist yet. |
+| **Bulk Move by Pattern** | `mv logs/*.log archive/` | `Move-Item -Path logs\*.log -Destination archive\` | Moves all matching files in one shot. |
+| **Safe Recursive Delete** | `rm -rf build/ dist/` | `Remove-Item -Recurse -Force build, dist` | Deletes entire directories without asking "Are you sure (Y/N)?" for every file. |
+| **Delete Specific File Types** | `find . -name "*.pyc" -delete` | `Get-ChildItem -Recurse -Filter *.pyc \| Remove-Item -Force` | Cleans up compiled bytecode across the entire repository in 1 second. |
+
+---
+
+### 2. File Content Inspection, Slicing & Comparison
+
+```powershell
+# 1. Print line numbers while reading a file (great for locating syntax errors)
+# Windows PowerShell:
+Get-Content -Path services/api/app/main.py | ForEach-Object { "$($_.ReadCount): $_" } | Select-Object -First 25
+# Linux:
+nl -ba services/api/app/main.py | head -n 25
+
+# 2. View file differences directly in the terminal (no GUI needed)
+# Windows PowerShell:
+Compare-Object (Get-Content .env.example) (Get-Content .env)
+# Linux:
+diff -u .env.example .env
+# Cross-platform with Git (even outside a git commit):
+git diff --no-index .env.example .env
+
+# 3. Count total lines, words, and characters in a file
+# Windows PowerShell:
+(Get-Content services/api/app/main.py).Count
+# Linux:
+wc -l services/api/app/main.py
+```
+
+---
+
+### 3. Disk Space, File Sizes & Storage Cleanup
+
+When a Docker build or vector database fails with `No space left on device`:
+
+| Task | Linux / Bash | Windows PowerShell | Explanation |
+| :--- | :--- | :--- | :--- |
+| **Top 10 Largest Folders** | `du -sh * \| sort -hr \| head -n 10` | `Get-ChildItem -Directory \| Select-Object Name, @{N="Size(MB)";E={[math]::Round((Get-ChildItem $_ -Recurse -File \| Measure-Object -Property Length -Sum).Sum / 1MB, 2)}} \| Sort-Object "Size(MB)" -Descending` | Identifies whether `node_modules`, `.next`, or cache files are consuming your disk. |
+| **Disk Free Space** | `df -h` | `Get-PSDrive C \| Select-Object Free, Used, @{N="Total";E={$_.Free + $_.Used}}` | Shows available physical storage on the volume. |
+| **Find Files > 100MB** | `find . -size +100M` | `Get-ChildItem -Recurse -File \| Where-Object { $_.Length -gt 100MB }` | Detects accidental commits of raw models (`.bin`, `.safetensors`, `.tar.gz`). |
+
+---
+
+### 4. Cryptographic Checksums & File Integrity
+
+Verifies whether a downloaded AI model weight, binary, or secret file has been corrupted or tampered with:
+
+```powershell
+# Windows PowerShell:
+Get-FileHash -Path deploy/Dockerfile.api -Algorithm SHA256
+
+# Linux / Bash:
+sha256sum deploy/Dockerfile.api
+```
+
+---
+
+# PART 2: Production War-Room Troubleshooting Toolkit
+
+When your application throws HTTP 500 errors, crashes on startup, or refuses connections, work through these diagnostic layers:
+
+---
+
+## 1. Port Conflicts & Socket Diagnostics ("Address already in use")
+
+The most common developer error: a previous background server is secretly running on port 8000 or 3000.
+
+```powershell
+# STEP 1: Find WHICH process owns the port (returns Process ID / PID)
+# Windows PowerShell:
+Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue | Format-Table LocalAddress, LocalPort, State, OwningProcess
+
+# Linux:
+lsof -i :8000
+# or:
+ss -tulpn | grep 8000
+
+# STEP 2: Find the Process NAME by its PID
+# Windows PowerShell:
+Get-Process -Id <PID> | Select-Object Id, ProcessName, Path, StartTime
+
+# Linux:
+ps -fp <PID>
+
+# STEP 3: Kill the offending process immediately
+# Windows PowerShell (Force Kill):
+Stop-Process -Id <PID> -Force
+# One-liner to kill whatever is on port 8000 without looking up the PID:
+Stop-Process -Id (Get-NetTCPConnection -LocalPort 8000).OwningProcess -Force
+
+# Linux:
+kill -9 <PID>
+# One-liner:
+fuser -k 8000/tcp
+```
+
+---
+
+## 2. Network Connectivity, DNS & mTLS Handshake Probing
+
+When an API cannot reach Dataverse, OpenAI, Qdrant, or Postgres:
+
+### Ping & DNS Resolution
+```powershell
+# Verify DNS resolves to an IP address
+# Windows:
+Resolve-DnsName api.openai.com
+# Linux:
+dig +short api.openai.com
+```
+
+### TCP Socket Ping (Test if port is open without ping/ICMP)
+*Many corporate firewalls block ICMP `ping`, making `ping` fail even when HTTP works.*
+```powershell
+# Test if port 5432 (Postgres) or 6333 (Qdrant) is reachable across the network:
+# Windows PowerShell:
+Test-NetConnection -ComputerName localhost -Port 6333
+
+# Linux:
+nc -zv localhost 6333
+# or:
+curl -v telnet://localhost:6333
+```
+
+### Deep HTTP Probing with cURL
+```bash
+# 1. Inspect HTTP response headers, SSL certificate, and handshake duration:
+curl.exe -iv https://localhost:8000/healthz
+
+# 2. Measure exact network timing breakdown (DNS lookup, TCP connect, TTFB):
+curl.exe -w "\nDNS: %{time_namelookup}s\nConnect: %{time_connect}s\nTTFB: %{time_starttransfer}s\nTotal: %{time_total}s\n" -o NUL -s http://localhost:8000/readyz
+```
+
+---
+
+## 3. High CPU, Memory Leaks & Process Deadlocks
+
+When the computer freezes, or an AI worker spikes to 100% CPU:
+
+```powershell
+# 1. Find Top 5 processes consuming the most CPU
+# Windows PowerShell:
+Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 -Property Id, ProcessName, CPU, WorkingSet
+
+# Linux:
+ps aux --sort=-%cpu | head -n 6
+
+# 2. Find Top 5 processes consuming the most RAM
+# Windows PowerShell:
+Get-Process | Sort-Object WorkingSet -Descending | Select-Object -First 5 -Property Id, ProcessName, @{N="RAM (MB)";E={[math]::Round($_.WorkingSet / 1MB, 2)}}
+
+# Linux:
+ps aux --sort=-%mem | head -n 6
+```
+
+---
+
+## 4. Log Forensics & Error Slicing
+
+When digging through a 500MB log file for a single error that occurred at 14:32:
+
+```powershell
+# 1. Search for ERRORS or EXCEPTIONS in real-time
+# Windows PowerShell:
+Get-Content -Path app.log -Wait | Select-String -Pattern "ERROR", "CRITICAL", "Exception"
+
+# Linux:
+tail -f app.log | grep -E --color=always "ERROR|CRITICAL|Exception"
+
+# 2. Extract 5 lines BEFORE and 5 lines AFTER a crash (Context Grep)
+# Windows PowerShell:
+Select-String -Path app.log -Pattern "Traceback" -Context 5, 10
+
+# Linux:
+grep -C 5 "Traceback" app.log
+
+# 3. Parse JSON structured logs with JQ (extract error messages and timestamps)
+# Linux / Windows (with jq installed):
+cat logs.jsonl | jq -r 'select(.level == "ERROR") | "\(.timestamp) - \(.message)"'
+```
+
+---
+
+## 5. Python & FastAPI Specific Troubleshooting
+
+| Symptom | Diagnostic Command | Root Cause & Resolution |
+| :--- | :--- | :--- |
+| **`ModuleNotFoundError`** | `python -c "import sys; print(sys.path)"` | Your `PYTHONPATH` does not include the project root. Fix: set `$env:PYTHONPATH="."`. |
+| **Wrong Python Version** | `python --version`<br>`Get-Command python` | You are using global Python instead of your virtualenv. Check `which python`. |
+| **Corrupted Dependencies** | `pip check` | Scans all installed packages for broken or incompatible dependencies. |
+| **Uvicorn silently dying** | Run without `--reload`: `python -m uvicorn app.main:app --log-level debug` | `--reload` can swallow low-level C-extension crashes (e.g. PyTorch / ONNX). |
+
+---
+
+## 6. Docker & Container Break-Fix
+
+When `docker compose up` results in containers exiting with code 1 or 137:
+
+```bash
+# 1. See WHY a container exited (Exit Code 137 = Out of Memory OOM; Exit Code 1 = App Exception)
+docker ps -a --format "table {{.Names}}\t{{.Status}}\t{{.State}}"
+
+# 2. View the last 50 lines of logs of a DEAD container
+docker logs --tail 50 <container_name>
+
+# 3. Enter a running container with an interactive shell (to inspect internal files)
+docker exec -it <container_name> /bin/sh
+# (or /bin/bash if available)
+
+# 4. Check real-time CPU, Memory, and Network I/O of all running containers
+docker stats --no-stream
+
+# 5. Inspect container environment variables inside Docker
+docker inspect <container_name> | jq '.[0].Config.Env'
+```
+
+---
+
+## 7. Windows-Specific Quirks & Workarounds
+
+Senior architects working on Windows 11 frequently encounter these 3 Windows-specific barriers:
+
+### Barrier A: PowerShell Execution Policy prevents activating `.venv`
+*Error: `Activate.ps1 cannot be loaded because running scripts is disabled on this system.`*
+```powershell
+# Fix for current process only (does not compromise machine security):
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+### Barrier B: Locked File Handles (Cannot delete `node_modules` or `.db`)
+*Error: `The process cannot access the file because it is being used by another process.`*
+```powershell
+# Find which process holds the lock on a file:
+Get-Process | Where-Object { $_.Modules.FileName -like "*nexusbridge.db*" } | Select-Object Id, ProcessName
+```
+
+### Barrier C: Long Path Limit (> 260 characters in deep nested projects)
+*Error: `Filename or extension is too long.`*
+```powershell
+# Enable Win32 Long Paths in the Windows Registry (Run as Admin once):
+New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" `
+  -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+```
+
+---
+
+### The 60-Second "System Down" Triage Checklist
+
+When your system is not responding, run this checklist in order:
+
+```powershell
+# 1. Are the ports open and listening?
+Get-NetTCPConnection -LocalPort 8000, 3000
+
+# 2. Is the backend process healthy?
+curl.exe -s http://localhost:8000/readyz
+
+# 3. Is the database connection alive?
+python -c "import psycopg2; print('DB reachable')" 2>$null || echo "DB Check Failed"
+
+# 4. Are there any errors in the last 20 log lines?
+Get-Content -Tail 20 services/api/uvicorn.log
+
+# 5. Did the test suite break with recent edits?
+python -m pytest tests/ -q
+```
+
+Keep this handbook handy. Running these terminal diagnostic patterns will allow you to pinpoint and resolve any failure in minutes.
