@@ -737,3 +737,56 @@ All documentation, terminal engineering manuals, and triage guides have been com
 | **Operations & Run Handbook** | [docs/OPERATIONS-HANDBOOK.md](file:///c:/Vijay-Projects/NexusBridge-V3/docs/OPERATIONS-HANDBOOK.md) | 10-second verification battery, local dev setup, E2E checks, and Docker port map. |
 | **System Architecture & Diagrams** | [docs/SYSTEM-ARCHITECTURE-AND-DIAGRAMS.md](file:///c:/Vijay-Projects/NexusBridge-V3/docs/SYSTEM-ARCHITECTURE-AND-DIAGRAMS.md) | 5-band topology, module connections, sequence lifecycles, 3 state machines, and payload formats. |
 | **Documentation Master Index** | [docs/README.md](file:///c:/Vijay-Projects/NexusBridge-V3/docs/README.md) | Updated table of contents cataloging all engineering and architectural manuals. |
+
+>>>...
+Ran check git status and log
+Ran push user commit to GitHub
+Ran verify sync with remote origin
+
+Your commit has been pushed to GitHub. The remote repository is synchronized and up-to-date with your latest documentation updates:
+
+- **Repository:** [https://github.com/VijayPaliwalSolutionArchitect/NexusBridge-V2.git](https://github.com/VijayPaliwalSolutionArchitect/NexusBridge-V2.git)
+- **Branch:** `main`
+- **Latest Commit Pushed:** `70e14e7` (`final update docs and commands`)
+- **Author:** `Vijay Paliwal <vijay.paliwal@shivamitcs.com>`
+- **Working Tree Status:** `100% Clean · Synced with origin/main`
+
+---
+
+### Quick Setup Guide for Your Office Machine
+
+When you download/clone the project onto your office machine, run these commands to get it up and running in **SIMULATE** mode with zero external cloud dependencies:
+
+```powershell
+# 1. Clone the repository
+git clone https://github.com/VijayPaliwalSolutionArchitect/NexusBridge-V2.git NexusBridge-V3
+cd NexusBridge-V3
+
+# 2. Copy the environment configuration template
+Copy-Item .env.example .env
+
+# 3. Set up Python virtual environment & install requirements
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r services/api/requirements.txt
+
+# 4. Run the 10-second verification battery (Pytest + Guardrails + Evals Gate)
+python -m pytest tests/ -q; python -m guardrails.selfcheck; python evals/run_evals.py
+
+# 5. Start Backend API (FastAPI on Port 8000)
+$env:PYTHONPATH="$PWD;$PWD\services\api"
+$env:SIMULATE="1"
+python -m uvicorn services.api.app.main:app --host 0.0.0.0 --port 8000 --reload
+
+# 6. In a second terminal: Start Web Application (Next.js on Port 3000)
+cd apps\web
+npm install
+npm run dev
+```
+
+- **Web Application:** [http://localhost:3000](http://localhost:3000)
+- **API Swagger Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
+- **Operations Handbook:** [docs/OPERATIONS-HANDBOOK.md](file:///c:/Vijay-Projects/NexusBridge-V3/docs/OPERATIONS-HANDBOOK.md)
+
+Everything is set up for your office machine.
